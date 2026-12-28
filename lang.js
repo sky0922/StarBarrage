@@ -1,4 +1,5 @@
 const words = {
+  sound:['遊戲音效','Game sounds'],
   pageLock:['鎖定遊戲頁面','Lock game page'], pageUnlock:['解除頁面鎖定','Unlock game page'],
   title:['星耀彈幕','Star Barrage'], shop:['升星商店','Workshop'], back:['返回機庫','Hangar'],
   choose:['選擇戰機','Select fighter'], launch:['出擊','Launch'], stage:['選擇關卡','Select stage'],

@@ -4,9 +4,9 @@ function createGame(id,rank,stage) {
   const hp=ship.hp+(rank-1)*rules.hpPerStar;
   return {
     id,ship,rank,stage,hp,max:hp,x:240,y:584,
-    time:0,wave:0,next:1,fire:0,safe:0,fast:0,cool:0,
+    time:0,wave:0,next:1,fire:0,volleys:0,safe:0,fast:0,cool:0,
     shieldStart:null, ripple:0, hitAngle:0,
-    kills:0,level:1,earned:0,won:false,
+    kills:0,level:1,earned:0,won:false,pickups:0,
     flash:0, enemies:[],lasers:[],bullets:[],drops:[],sparks:[]
   };
 }
@@ -98,6 +98,7 @@ function attack(g,e){
 
 // 升級增加射線、威力並改變彈色。
 function volley(g){
+  g.volleys++;
   const n=g.level;
   const damage=g.ship.damage*(1+(g.rank-1)*rules.damagePerStar)*(1+.17*(n-1));
   for(let i=0;i<n;i++){
@@ -146,6 +147,7 @@ function destroy(g,e){
   g.kills++;
   g.level=Math.min(rules.maxLevel,1+Math.floor(g.kills/rules.killsPerLevel));
   if(e.boss){
+    g.finish={x:e.x,y:e.y,elapsed:0};
     g.won=true;
     g.earned+=rules.victoryCoins;
   }else if(g.kills%3===0){
@@ -233,7 +235,11 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
   for(let i=g.drops.length-1;i>=0;i--){
     const item=g.drops[i];
     item.x=Math.max(26,Math.min(454,item.base+rules.pickup.drift*Math.sin(item.y/40)));
-    if(near(g,g.drops[i],38)) collect(g,g.drops.splice(i,1)[0].key);
+    if(near(g,item,38)){
+      collect(g,item.key);
+      g.drops.splice(i,1);
+      g.pickups++;
+    }
   }
   enemiesStep(g,dt);
   if(g.won) return;

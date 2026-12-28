@@ -109,6 +109,24 @@ function stageButton(i){
   return button;
 }
 
+// 音效偏好獨立於頁面鎖定，重新開啟遊戲仍保留。
+function updateSound(){
+  const button=el('sound');
+  button.textContent=profile.muted?'🔇':'🔊';
+  button.setAttribute('aria-pressed',String(!profile.muted));
+  button.setAttribute('aria-label',t('sound'));
+  button.title=t('sound');
+}
+
+// 切換射擊音效並記住選擇。
+el('sound').onclick=function(){
+  profile.muted=!profile.muted;
+  if(profile.muted) gunSound.stop();
+  else if(mode==='play') gunSound.prepare(game.ship.weapon);
+  updateSound();
+  save();
+};
+
 // 換關與切換語言時保留本頁選擇，重新載入後預設鎖定。
 function updatePageLock(){
   const locked=document.documentElement.classList.contains('pageLocked');
@@ -127,6 +145,7 @@ el('pageLock').onclick=function togglePageLock(){
 
 // 重繪機庫或商店。
 function menu(){
+  updateSound();
   updatePageLock();
   mode='menu';
   document.documentElement.lang=profile.lang?'en':'zh-Hant';
@@ -194,6 +213,7 @@ function play(resume=false){
   if(!profile.ranks[profile.id] || preview) return;
   if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage);
   mode='play';
+  gunSound.prepare(game.ship.weapon);
   resetInput();
   for(const key of ['menu','language','shop','dialog']) el(key).hidden=true;
   el('pause').hidden=el('controls').hidden=false;
@@ -207,12 +227,24 @@ function settle(){
   save();
 }
 
-// 顯示暫停或結算視窗。
-function dialog(state){
-  if(mode!=='play') return;
-  mode=state;
+// 擊破當下即入帳，避免離開動畫時遺失金幣或重複領獎。
+function beginVictory(){
+  mode='victory';
   resetInput();
-  if(state!=='pause') settle();
+  gunSound.stop();
+  settle();
+  bank();
+  el('controls').hidden=el('pause').hidden=true;
+}
+
+// 顯示暫停或結算視窗，過場期間忽略失焦暫停。
+function dialog(state){
+  const afterVictory=mode==='victory' && state==='win';
+  if(mode!=='play' && !afterVictory) return;
+  mode=state;
+  gunSound.stop();
+  resetInput();
+  if(state!=='pause' && !afterVictory) settle();
   el('controls').hidden=el('pause').hidden=true;
   el('dialog').hidden=false;
   document.querySelector('h2').textContent=t(state);
@@ -332,20 +364,33 @@ function frame(now){
     const y=stickY+keys.has('ArrowDown')-keys.has('ArrowUp');
     const length=Math.max(1,Math.hypot(x,y));
     // 長距離滑動拆成小步，沿途仍檢查敵彈與補給。
+    const before=game.volleys;
+    const pickups=game.pickups;
     const steps=Math.max(1,Math.ceil(dt*60),Math.ceil(Math.hypot(dragX,dragY)/5));
     for(let i=0;i<steps;i++){
       step(game,dt/steps,x/length,y/length,dragX/steps,dragY/steps);
       if(game.won || !game.hp){
-        dialog(game.won?'win':'lose');
+        if(game.won) beginVictory();
+        else dialog('lose');
         break;
       }
     }
+    if(mode==='play' && game.volleys!==before) gunSound.fire(game.ship.weapon);
+    if(game.pickups!==pickups && mode!=='lose') gunSound.fire('pickup');
     dragX=dragY=0;
     bank();
     el('skill').textContent=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
   }
   space(mode==='menu'?now/1000:game.time,stage);
-  if(mode!=='menu') render(game);
+  if(mode==='victory'){
+    game.finish.elapsed+=dt;
+    const duration=reducedMotion.matches?.3:rules.victorySeconds;
+    const progress=Math.min(1,game.finish.elapsed/duration);
+    drawVictory(game,progress);
+    if(progress===1) dialog('win');
+  }else if(mode!=='menu' && mode!=='win'){
+    render(game);
+  }
   requestAnimationFrame(frame);
 }
 menu();

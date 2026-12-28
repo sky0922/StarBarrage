@@ -1,4 +1,6 @@
 const rules = {
+  sound: {volume:.38, pickupVolume:.68, limit:3},
+  victorySeconds:1.85,
   dragScale: 1, // 戰場滑動距離倍率，搖桿仍依機體速度。
   // 護盾展開、到期提示與擋彈光波時間（秒）。
   shieldFx: {open: .24, warning: 1, ripple: .26, radius: 55},

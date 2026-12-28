@@ -373,6 +373,74 @@ function enemyShot(b){
   ctx.restore();
 }
 
+// 金色衝擊波由頭目中心向外擴散，兩翼的碎光依序散開。
+function victoryBurst(finish,p){
+  ctx.save();
+  ctx.translate(finish.x,finish.y);
+  ctx.globalCompositeOperation='lighter';
+  const wave=Math.min(1,p*2);
+  ctx.globalAlpha=(1-wave)**2;
+  ctx.strokeStyle='#ffeaa8';
+  ctx.lineWidth=5;
+  ctx.beginPath();
+  ctx.arc(0,0,12+420*wave,0,Math.PI*2);
+  ctx.stroke();
+  for(const side of [0,-1,1]){
+    const t=(p-(side===0?0:side<0?.06:.11))*2.1;
+    if(t<0 || t>=1) continue;
+    ctx.save();
+    ctx.translate(side*83,0);
+    ctx.globalAlpha=1-t;
+    const glow=ctx.createRadialGradient(0,0,0,0,0,110);
+    glow.addColorStop(0,'#fffbe8');
+    glow.addColorStop(.3,'#ffac49');
+    glow.addColorStop(1,'#ff502000');
+    ctx.fillStyle=glow;
+    ctx.fillRect(-110,-110,220,220);
+    for(let i=0;i<28;i++){
+      ctx.rotate(2.4);
+      const distance=(45+i*37%124)*(1-(1-t)**3);
+      ctx.fillStyle=i%2?'#fff7cb':'#ff9933';
+      ctx.fillRect(distance,0,2+18*(1-t),1+i%3);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// 過場只繪製最後一幀的物件，不再進行傷害與碰撞判定。
+function drawVictory(g,p){
+  ctx.save();
+  if(reducedMotion.matches){
+    ctx.globalAlpha=1-p;
+    render(g);
+    ctx.restore();
+    return;
+  }
+  const fade=Math.max(0,1-p*3);
+  ctx.globalAlpha=fade;
+  model(themes[g.stage]+'boss',g.finish.x,g.finish.y,288);
+  for(const enemy of g.enemies) model(themes[g.stage]+'drone',enemy.x,enemy.y,enemy.r*2.8);
+  for(const b of g.bullets){
+    const size=b.r*4*fade;
+    if(size>0) draw(b.key,b.x+b.dx*p*.25,b.y+b.dy*p*.25,size);
+  }
+  for(const item of g.drops) drawPickup(item,g.time);
+  for(const b of g.lasers) projectile(b,g.level);
+  ctx.globalAlpha=1;
+  victoryBurst(g.finish,p);
+  const align=Math.min(1,p/.55);
+  const launch=Math.max(0,(p-.55)/.4);
+  const x=g.x+(240-g.x)*align*align*(3-2*align);
+  const y=g.y+(540-g.y)*align*align*(3-2*align)-710*launch**2;
+  const trail=40+launch*235;
+  ctx.globalAlpha=Math.min(1,p*3);
+  draw('exhaust',x,y+trail/2+14,25,trail);
+  ctx.globalAlpha=1;
+  airframe(g,x,y);
+  ctx.restore();
+}
+
 // 顯示戰場物件和即時狀態。
 function render(g) {
   const cave=themes[g.stage]==='cave';
