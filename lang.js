@@ -1,0 +1,20 @@
+const words = {
+  title:['星耀彈幕','Star Barrage'], shop:['升星商店','Workshop'], back:['返回機庫','Hangar'],
+  choose:['選擇戰機','Select fighter'], launch:['出擊','Launch'], stage:['選擇關卡','Select stage'],
+  swift:['蒼隼','Falcon'], titan:['月蝕','Eclipse'], prism:['星翼','Seraph'], pulse:['脈衝','Pulse'],
+  overdrive:['超頻','Boost'], barrier:['護盾','Shield'],
+  swiftInfo:['藍焰穿甲彈','Ion darts'],
+  titanInfo:['翡翠月牙刃','Moon blades'],
+  prismInfo:['水晶能量槍','Crystal lances'],
+  guide:['拖曳戰場或用方向鍵移動，自動射擊。空白鍵施放技能，Esc 暫停。','Drag or use arrows to move. Auto-fire is on. Space for skill, Esc to pause.'],
+  heal:['回血','Repair'],heart:['生命上限','Max HP'],fast:['速射','Rapid'],shield:['無敵','Immune'],nova:['清彈爆破','Nova'],
+  win:['任務完成','Mission clear'], lose:['戰機墜毀','Ship lost'], pause:['暫停','Paused'],
+  resume:['繼續','Resume'], retry:['再次出擊','Retry'], next:['下一關','Next stage'],
+  unlock:['解鎖一星','Unlock'], locked:['未解鎖','Locked'],
+  max:['已達五星','Max rank'], upgrade:['升星','Upgrade'], short:['還差','Need'],
+  bonus:['每星增加 12 HP 與 10% 基礎火力','Each star adds 12 HP and 10% base power'],
+  warning:['無法寫入存檔','Unable to save'],
+  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','日冕核心'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Solar Core']]
+};
+
+

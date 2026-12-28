@@ -1,0 +1,314 @@
+const saveKey='starBarrage.v1';
+
+// 依識別碼取得介面元素。
+function el(id){
+  return document.getElementById(id);
+}
+
+// 讀取舊進度並補上新機體的初始星級。
+function loadProfile(){
+  const data={lang:0,coins:0,open:1,id:Object.keys(fleet)[0],ranks:{}};
+  try{
+    Object.assign(data,JSON.parse(localStorage.getItem(saveKey)));
+  }catch{
+    el('warning').textContent=words.warning[0];
+  }
+  data.open=Math.max(3,data.open);
+  if(!fleet[data.id]) data.id=Object.keys(fleet)[0];
+  // 舊版免費機體只有升過星才視為已購買。
+  for(const id in fleet){
+    const rank=data.ranks[id]??0;
+    data.ranks[id]=id==='swift'?Math.max(1,rank):rank;
+    if(!data.shopVersion && id!=='swift' && rank===1) data.ranks[id]=0;
+  }
+  data.shopVersion=2;
+  if(!data.ranks[data.id]) data.id='swift';
+  return data;
+}
+
+const profile=loadProfile();
+let stage=0;
+let shopOpen=false;
+let preview=null;
+let game=null;
+let mode='menu';
+let pointer=null;
+let stickX=0;
+let stickY=0;
+const keys=new Set();
+
+// 依目前語言取得文案。
+function t(key){
+  return words[key][profile.lang];
+}
+
+// 將機庫與進度寫入此瀏覽器。
+function save(){
+  try{
+    localStorage.setItem(saveKey,JSON.stringify(profile));
+  }catch{
+    el('warning').textContent=t('warning');
+  }
+}
+
+// 更新金幣數量，戰鬥期間含尚未結算的金額。
+function bank(){
+  const pending=mode==='play'||mode==='pause'?game.earned:0;
+  const amount=String(profile.coins+pending);
+  if(el('bank').textContent!==amount) el('bank').textContent=amount;
+}
+
+// 在商店與結算文字中插入星形金幣和數量。
+function coinLabel(amount){
+  const label=document.createElement('span');
+  label.className='coin';
+  label.textContent=amount;
+  return label;
+}
+
+// 產生機體選擇按鈕。
+function shipCard(id){
+  const button=document.createElement('button');
+  const n=profile.ranks[id];
+  const ship=fleet[id];
+  const hp=ship.hp+rules.hpPerStar*Math.max(0,n-1);
+  button.classList.toggle('selected',(preview??profile.id)===id);
+  button.style.setProperty('--tint',ship.color+'88');
+  button.innerHTML=`<span class="model"><img draggable="false" src="${sprites[id].src}"><img draggable="false" src="${sprites[ship.weapon+Math.max(1,n)].src}"></span>${t(id)}
+    <b>${n?'★'.repeat(n)+'☆'.repeat(5-n):t('locked')}</b>
+    <small>HP ${hp} · ${t(ship.skill)}<br>${t(id+'Info')}</small>`;
+  // 切換選用戰機並同步儲存。
+  button.onclick=function(){
+    preview=null;
+    if(!profile.ranks[id]){
+      shopOpen=true;
+      preview=id;
+      menu();
+      return;
+    }
+    profile.id=id;
+    save();
+    menu();
+  };
+  return button;
+}
+
+// 建立關卡按鈕，未解鎖的關卡暫時停用。
+function stageButton(i){
+  const button=document.createElement('button');
+  button.textContent=String(i+1).padStart(2,'0');
+  button.disabled=i>=profile.open;
+  button.classList.toggle('selected',stage===i);
+  // 切換關卡背景及關名。
+  button.onclick=function(){
+    stage=i;
+    menu();
+  };
+  return button;
+}
+
+// 重繪機庫或商店。
+function menu(){
+  mode='menu';
+  document.documentElement.lang=profile.lang?'en':'zh-Hant';
+  document.title=t('title');
+  el('menu').hidden=false;
+  el('controls').hidden=el('dialog').hidden=el('pause').hidden=true;
+  el('shop').hidden=el('language').hidden=false;
+  el('shop').textContent=t(shopOpen?'back':'shop');
+  el('language').textContent=profile.lang?'中文':'EN';
+  el('title').textContent=t(shopOpen?'shop':'title');
+  el('choose').textContent=t('choose');
+  el('ships').replaceChildren();
+  for(const id in fleet) el('ships').append(shipCard(id));
+  el('routes').hidden=shopOpen;
+  el('stage').textContent=t('stage')+'　/　'+t('names')[stage];
+  el('levels').replaceChildren();
+  for(let i=0;i<stages.length;i++) el('levels').append(stageButton(i));
+  const rank=profile.ranks[preview??profile.id];
+  const cost=rules.prices[rank];
+  const action=el('action');
+  action.disabled=shopOpen && (!cost || cost>profile.coins);
+  action.textContent='▶　'+t('launch');
+  if(shopOpen){
+    action.textContent=cost?t(rank?'upgrade':'unlock')+'　':t('max');
+    if(cost) action.append(coinLabel(cost));
+    if(cost>profile.coins) action.append('　('+t('short')+' '+(cost-profile.coins)+')');
+  }
+  el('guide').textContent=t(shopOpen?'bonus':'guide');
+  el('items').replaceChildren();
+  for(const [key,{color}] of Object.entries(rules.items)){
+    const label=document.createElement('span');
+    label.style.color=color;
+    const icon=sprites[key].cloneNode();
+    icon.alt='';
+    label.append(icon,t(key));
+    el('items').append(label);
+  }
+  bank();
+}
+
+// 檢查餘額後才扣款及升星。
+function upgrade(){
+  const rank=profile.ranks[preview??profile.id];
+  const cost=rules.prices[rank];
+  if(!cost || profile.coins<cost) return;
+  profile.coins-=cost;
+  profile.id=preview??profile.id;
+  preview=null;
+  profile.ranks[profile.id]++;
+  save();
+  menu();
+}
+
+// 清除搖桿與鍵盤輸入。
+function resetInput(){
+  pointer=null;
+  stickX=stickY=0;
+  keys.clear();
+  document.querySelector('i').style.transform='';
+}
+
+// 開始新一局或繼續暫停中的任務。
+function play(resume=false){
+  if(!profile.ranks[profile.id] || preview) return;
+  if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage);
+  mode='play';
+  resetInput();
+  for(const key of ['menu','language','shop','dialog']) el(key).hidden=true;
+  el('pause').hidden=el('controls').hidden=false;
+  bank();
+}
+
+// 每局只結算一次，失敗或返回機庫也保留擊殺獎勵。
+function settle(){
+  profile.coins+=game.earned;
+  if(game.won) profile.open=Math.max(profile.open,Math.min(stage+2,stages.length));
+  save();
+}
+
+// 顯示暫停或結算視窗。
+function dialog(state){
+  if(mode!=='play') return;
+  mode=state;
+  resetInput();
+  if(state!=='pause') settle();
+  el('controls').hidden=el('pause').hidden=true;
+  el('dialog').hidden=false;
+  document.querySelector('h2').textContent=t(state);
+  document.querySelector('p').replaceChildren(t('names')[stage]+'　',coinLabel('+'+game.earned));
+  el('again').textContent=t(state==='pause'?'resume':game.won && stage<stages.length-1?'next':'retry');
+  el('home').textContent=t('back');
+  bank();
+}
+
+// 以按下位置為浮動搖桿原點，限制推桿行程。
+function move(event){
+  if(pointer?.id!==event.pointerId) return;
+  const radius=canvas.clientWidth*.075;
+  const x=event.clientX-pointer.x;
+  const y=event.clientY-pointer.y;
+  const length=Math.max(radius,Math.hypot(x,y));
+  stickX=x/length;
+  stickY=y/length;
+  document.querySelector('i').style.transform=`translate(${stickX*radius}px,${stickY*radius}px)`;
+}
+
+// 第一指控制方向，保留第二指施放技能。
+canvas.onpointerdown=function(event){
+  if(mode!=='play'||pointer) return;
+  canvas.setPointerCapture(event.pointerId);
+  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+};
+canvas.onpointermove=move;
+
+// 放手或觸控遭中斷時回中。
+canvas.onlostpointercapture=function(event){
+  if(pointer?.id===event.pointerId) resetInput();
+};
+
+// 避免長按搖桿開啟選單。
+canvas.oncontextmenu=function(event){ event.preventDefault(); };
+
+// 切換語系並保留設定。
+el('language').onclick=function(){
+  profile.lang=1-profile.lang;
+  save();
+  menu();
+};
+// 在商店與機庫之間切換。
+el('shop').onclick=function(){
+  preview=null;
+  shopOpen=!shopOpen;
+  menu();
+};
+// 依目前畫面執行升級或出擊。
+el('action').onclick=function(){
+  if(shopOpen) upgrade();
+  else play();
+};
+// 點擊技能時不干擾移動指標。
+el('skill').onpointerdown=function(){
+  if(mode==='play') activate(game);
+};
+// 暫停戰鬥。
+el('pause').onclick=function(){ dialog('pause'); };
+// 繼續遊戲、前往下一關或重玩。
+el('again').onclick=function(){
+  if(game.won && stage<stages.length-1) stage++;
+  play(mode==='pause');
+};
+// 離場時保留尚未結算的獎勵。
+el('home').onclick=function(){
+  if(mode==='pause') settle();
+  menu();
+};
+// 處理方向、技能及暫停快捷鍵。
+window.onkeydown=function(event){
+  if(mode==='menu') return;
+  const code=event.code;
+  if(code==='Space'||code.startsWith('Arrow')) event.preventDefault();
+  if(event.repeat) return;
+  if(code==='Escape'){
+    if(mode==='play') dialog('pause');
+    else if(mode==='pause') play(true);
+  }else if(mode==='play'){
+    if(code==='Space') activate(game);
+    keys.add(code);
+  }
+};
+// 放開方向鍵就停止該方向。
+window.onkeyup=function(event){ keys.delete(event.code); };
+// 離開視窗時自動暫停。
+window.onblur=function(){ dialog('pause'); };
+
+let last=0;
+// 限制單步時間，避免低畫格時子彈穿過碰撞區。
+function frame(now){
+  let dt=Math.min(.08,(now-last)/1000);
+  last=now;
+  if(mode==='play'){
+    const x=stickX+keys.has('ArrowRight')-keys.has('ArrowLeft');
+    const y=stickY+keys.has('ArrowDown')-keys.has('ArrowUp');
+    const length=Math.max(1,Math.hypot(x,y));
+    while(dt>0){
+      const part=Math.min(dt,1/60);
+      step(game,part,x/length,y/length);
+      dt-=part;
+      if(game.won || !game.hp){
+        dialog(game.won?'win':'lose');
+        break;
+      }
+    }
+    bank();
+    el('skill').textContent=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
+  }
+  space(mode==='menu'?now/1000:game.time,stage);
+  if(mode!=='menu') render(game);
+  requestAnimationFrame(frame);
+}
+menu();
+requestAnimationFrame(frame);
+
+
+

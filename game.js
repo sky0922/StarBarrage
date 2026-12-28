@@ -1,0 +1,263 @@
+// 新的一局只繼承機體星級，重置所有臨時加成。
+function createGame(id,rank,stage) {
+  const ship=fleet[id];
+  const hp=ship.hp+(rank-1)*rules.hpPerStar;
+  return {
+    id,ship,rank,stage,hp,max:hp,x:240,y:584,
+    time:0,wave:0,next:1,fire:0,safe:0,fast:0,cool:0,
+    shieldStart:null, ripple:0, hitAngle:0,
+    kills:0,level:1,earned:0,won:false,
+    flash:0, enemies:[],lasers:[],bullets:[],drops:[],sparks:[]
+  };
+}
+
+// 護盾與受傷保護共用剩餘時間，只有主動開盾及補給會展開能量罩。
+function raiseShield(g,seconds){
+  if(g.shieldStart===null) g.shieldStart=g.time;
+  g.safe+=seconds;
+}
+
+// 依機體設定查找專屬技能。
+const abilities = {
+  // 延長速射時間。
+  overdrive(g){ g.fast+=6; },
+  // 啟動防護罩。
+  barrier(g){ raiseShield(g,rules.items.shield.value); },
+  // 以晶體脈衝清除全場敵彈並傷害敵方。
+  pulse(g){ collect(g,'nova'); }
+};
+
+// 技能冷卻完成才可發動。
+function activate(g){
+  if(g.cool>0) return;
+  abilities[g.ship.skill](g);
+  g.cool=g.ship.cooldown;
+}
+
+// 普通波次輪替編隊，最後召喚關卡頭目。
+function spawn(g){
+  const boss=g.wave===rules.waves;
+  if(boss && themes[g.stage]==='cave') g.bossArrival=g.time;
+  const count=boss?1:4+g.wave%3;
+  for(let i=0;i<count;i++){
+    const heavy=(i+g.wave)%4===3;
+    const hp=boss?stages[g.stage][1]:(heavy?40:19)+g.stage*4;
+    const x=48+i*384/Math.max(1,count-1);
+    g.enemies.push({
+      boss,hp,max:hp,base:x,x:boss?240:x,y:-40-(i%2)*42,
+      key:boss?'boss':heavy?'guard':'drone',r:boss?61:heavy?22:17,
+      age:0,fire:1.8+i*.24,round:0,phase:g.wave
+    });
+  }
+  g.wave++;
+  g.next+=rules.interval;
+}
+
+// 角度零指向下方，敵彈的外觀和傷害共用設定。
+function shoot(g,e,key,angle){
+  const shot=rules.shots[key];
+  const speed=shot.speed+g.stage*6;
+  const mouth=themes[g.stage]==='cave'?(e.boss?54:8):0;
+  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage:shot.damage,
+    dx:Math.sin(angle)*speed,dy:Math.cos(angle)*speed});
+}
+
+// 小怪瞄準玩家，頭目依關卡切換螺旋、交錯環及扇射。
+function attack(g,e){
+  const cave=themes[g.stage]==='cave';
+  const aim=Math.atan2(g.x-e.x,g.y-e.y-(cave?(e.boss?54:8):0));
+  if(cave && !e.boss){
+    shoot(g,e,'flame',aim);
+    if(e.key==='guard'){
+      shoot(g,e,'flame',aim-.23);
+      shoot(g,e,'flame',aim+.23);
+    }
+    e.fire=2.1;
+    return;
+  }
+  if(!e.boss){
+    shoot(g,e,e.key==='guard'?'gold':'pink',aim);
+    e.fire=2.6-g.stage*.18;
+    return;
+  }
+  const [,,count,delay,spin]=stages[g.stage];
+  for(let i=0;i<count;i++){
+    let angle=i*Math.PI*2/count+e.round*spin;
+    if(g.stage===1) angle+=.22*Math.sin(4*angle);
+    if(g.stage===2) angle+=.17*Math.sin(i*2+e.round);
+    if(g.stage>=3 && e.round%2) angle*=-1;
+    shoot(g,e,cave?(i%3?'flame':'blood'):(i%4?'pink':'violet'),angle);
+    if(g.stage===4 && i%3===0) shoot(g,e,'gold',-angle);
+  }
+  if(e.round%3===2){
+    for(let i=-1;i<=1;i++) shoot(g,e,cave?'blood':'gold',aim+i*.27);
+  }
+  e.round++;
+  e.fire=delay;
+}
+
+// 升級增加射線、威力並改變彈色。
+function volley(g){
+  const n=g.level;
+  const damage=g.ship.damage*(1+(g.rank-1)*rules.damagePerStar)*(1+.17*(n-1));
+  for(let i=0;i<n;i++){
+    const offset=i-(n-1)/2;
+    const mount=offset*2/Math.max(1,n-1);
+    const spread=g.ship.weapon==='dart'?19:34;
+    g.lasers.push({x:g.x+mount*g.ship.width*.26,y:g.y-20,dx:offset*spread,dy:-590,
+      key:g.ship.weapon,damage});
+  }
+  g.fire=g.ship.delay*(g.fast>0?.48:1);
+}
+
+// 碰撞以中心距離判斷。
+function near(a,b,r){
+  return Math.hypot(a.x-b.x,a.y-b.y)<r;
+}
+
+// 製造短暫爆破粒子。
+function burst(g,obj,color){
+  for(let i=0;i<18;i++){
+    const speed=50+Math.random()*140;
+    g.sparks.push({x:obj.x,y:obj.y,dx:Math.sin(i)*speed,dy:Math.cos(i)*speed,life:.4,color});
+  }
+}
+
+// 套用單局補給，爆破傷害交由統一擊殺流程結算。
+function collect(g,key){
+  const value=rules.items[key].value;
+  switch(key){
+    case 'heart': g.max+=value; g.hp+=value; break;
+    case 'heal': g.hp=Math.min(g.max,g.hp+value); break;
+    case 'fast': g.fast+=value; break;
+    case 'shield': raiseShield(g,value); break;
+    case 'nova':
+      g.bullets.length=0;
+      for(const e of g.enemies) e.hp-=value;
+      break;
+  }
+  g.flash=rules.pickup.duration;
+}
+
+// 擊破敵機時取得經驗、金幣及輪替補給。
+function destroy(g,e){
+  burst(g,e,'#ffb245');
+  g.earned+=rules.killCoins;
+  g.kills++;
+  g.level=Math.min(rules.maxLevel,1+Math.floor(g.kills/rules.killsPerLevel));
+  if(e.boss){
+    g.won=true;
+    g.earned+=rules.victoryCoins;
+  }else if(g.kills%3===0){
+    const keys=Object.keys(rules.items);
+    g.drops.push({base:e.x,x:e.x,y:e.y,dx:0,dy:rules.pickup.speed,key:keys[(g.kills/3-1)%keys.length]});
+  }
+}
+
+// 移動並移除離場物件。
+function advance(list,dt){
+  for(let i=list.length-1;i>=0;i--){
+    const obj=list[i];
+    obj.x+=obj.dx*dt;
+    obj.y+=obj.dy*dt;
+    if(obj.life!==undefined) obj.life-=dt;
+    if(obj.life<=0 || obj.y>800 || obj.y< -100 || obj.x< -40 || obj.x>520) list.splice(i,1);
+  }
+}
+
+// 受擊後提供短暫保護。
+function hurt(g,damage){
+  if(g.safe>0) return;
+  g.hp=Math.max(0,g.hp-damage);
+  g.safe=rules.invulnerability;
+  burst(g,g,'#ff4065');
+}
+
+// 頭目機翼採用橢圓判定，保留翼尖周圍的閃躲空間。
+function hitsEnemy(e,obj,padding){
+  if(near(e,obj,e.r+padding)) return true;
+  if(!e.boss) return false;
+  return Math.hypot((obj.x-e.x)/128,(obj.y-e.y)/31)<1;
+}
+
+// 在彈著位置短暫迸出與武器同色的碎光。
+function impact(g,b){
+  for(let side=-1;side<=1;side++){
+    g.sparks.push({x:b.x,y:b.y,dx:side*95,dy:side?75:-105,
+      life:.19,color:side?g.ship.color:'#fff'});
+  }
+}
+
+// 處理敵機移動、攻擊與玩家彈命中。
+function enemiesStep(g,dt){
+  for(let i=g.enemies.length-1;i>=0;i--){
+    const e=g.enemies[i];
+    e.age+=dt;
+    if(e.boss){
+      e.y=Math.min(190,e.y+130*dt);
+      e.x=240+96*Math.sin(e.age*.88);
+    }else{
+      e.y+=(64+g.stage*5)*dt;
+      e.x=e.base+33*Math.sin(e.age*1.7+e.phase);
+    }
+    for(let j=g.lasers.length-1;j>=0 && e.hp>0;j--){
+      const b=g.lasers[j];
+      if(hitsEnemy(e,b,5)){
+        impact(g,b);
+        e.hp-=b.damage*(e.boss?1-rules.bossArmor:1);
+        g.lasers.splice(j,1);
+      }
+    }
+    if(e.hp<=0 || e.y>790){
+      if(e.hp<=0) destroy(g,e);
+      g.enemies.splice(i,1);
+      continue;
+    }
+    if(hitsEnemy(e,g,4)) hurt(g,20);
+    e.fire-=dt;
+    if(e.fire<=0 && e.y<670 && e.y>30) attack(g,e);
+  }
+}
+
+// 每一步更新秒數、玩家移動、射擊及碰撞。
+function step(g,dt,dx,dy){
+  g.time+=dt;
+  g.flash=Math.max(0,g.flash-dt);
+  for(const key of ['fire','safe','fast','cool','ripple']) g[key]=Math.max(0,g[key]-dt);
+  if(!g.safe) g.shieldStart=null;
+  g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt));
+  g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt));
+  if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
+  if(!g.fire) volley(g);
+  for(const list of [g.lasers,g.bullets,g.drops,g.sparks]) advance(list,dt);
+  for(let i=g.drops.length-1;i>=0;i--){
+    const item=g.drops[i];
+    item.x=Math.max(26,Math.min(454,item.base+rules.pickup.drift*Math.sin(item.y/40)));
+    if(near(g,g.drops[i],38)) collect(g,g.drops.splice(i,1)[0].key);
+  }
+  enemiesStep(g,dt);
+  if(g.won) return;
+  for(let i=g.bullets.length-1;i>=0;i--){
+    const b=g.bullets[i];
+    if(near(g,b,b.r+4)){
+      if(g.shieldStart!==null){
+        g.ripple=rules.shieldFx.ripple;
+        g.hitAngle=Math.atan2(-b.dy,-b.dx);
+      }
+      if(b.key==='blood' && !g.safe){
+        for(const boss of g.enemies){
+          if(!boss.boss) continue;
+          boss.hp=Math.min(boss.max,boss.hp+rules.cave.drain);
+          boss.drainUntil=g.time+.32;
+        }
+      }
+      hurt(g,b.damage);
+      g.bullets.splice(i,1);
+    }
+  }
+}
+
+
+
+
+
