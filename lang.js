@@ -7,7 +7,7 @@ const words = {
   swiftInfo:['藍焰穿甲彈','Ion darts'],
   titanInfo:['翡翠月牙刃','Moon blades'],
   prismInfo:['水晶能量槍','Crystal lances'],
-  guide:['拖曳戰場或用方向鍵移動，自動射擊。空白鍵施放技能，Esc 暫停。','Drag or use arrows to move. Auto-fire is on. Space for skill, Esc to pause.'],
+  guide:['滑動戰場精準移動，或用右下搖桿、方向鍵持續移動。左下技能鍵或空白鍵施放技能，Esc 暫停。','Swipe to steer or hold the right stick or arrows. Tap the left skill or press Space. Esc pauses.'],
   heal:['回血','Repair'],heart:['生命上限','Max HP'],fast:['速射','Rapid'],shield:['無敵','Immune'],nova:['清彈爆破','Nova'],
   win:['任務完成','Mission clear'], lose:['戰機墜毀','Ship lost'], pause:['暫停','Paused'],
   resume:['繼續','Resume'], retry:['再次出擊','Retry'], next:['下一關','Next stage'],

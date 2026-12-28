@@ -33,6 +33,8 @@ let preview=null;
 let game=null;
 let mode='menu';
 let pointer=null;
+let dragX=0;
+let dragY=0;
 let stickX=0;
 let stickY=0;
 const keys=new Set();
@@ -107,7 +109,7 @@ function stageButton(i){
   return button;
 }
 
-// 換關與切換語言時保留本頁鎖定，重新載入後預設解鎖。
+// 換關與切換語言時保留本頁選擇，重新載入後預設鎖定。
 function updatePageLock(){
   const locked=document.documentElement.classList.contains('pageLocked');
   const button=el('pageLock');
@@ -181,6 +183,7 @@ function upgrade(){
 // 清除搖桿與鍵盤輸入。
 function resetInput(){
   pointer=null;
+  dragX=dragY=0;
   stickX=stickY=0;
   keys.clear();
   document.querySelector('i').style.transform='';
@@ -219,12 +222,29 @@ function dialog(state){
   bank();
 }
 
-// 以按下位置為浮動搖桿原點，限制推桿行程。
+// 以起點決定控制方式，滑過搖桿邊界時不切換。
+function startMove(event){
+  const pad=el('pad').getBoundingClientRect();
+  const x=event.clientX;
+  const y=event.clientY;
+  const joystick=Math.hypot(x-pad.left-pad.width/2,y-pad.top-pad.height/2)<=pad.width/2;
+  pointer={id:event.pointerId,x,y,joystick};
+}
+
+// 搖桿保持方向，戰場拖曳只累計手指實際移動的距離。
 function move(event){
   if(pointer?.id!==event.pointerId) return;
   const radius=canvas.clientWidth*.075;
   const x=event.clientX-pointer.x;
   const y=event.clientY-pointer.y;
+  if(!pointer.joystick){
+    const scale=480/canvas.getBoundingClientRect().width*rules.dragScale;
+    dragX+=x*scale;
+    dragY+=y*scale;
+    pointer.x=event.clientX;
+    pointer.y=event.clientY;
+    return;
+  }
   const length=Math.max(radius,Math.hypot(x,y));
   stickX=x/length;
   stickY=y/length;
@@ -235,13 +255,16 @@ function move(event){
 canvas.onpointerdown=function(event){
   if(mode!=='play'||pointer) return;
   canvas.setPointerCapture(event.pointerId);
-  pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  startMove(event);
 };
 canvas.onpointermove=move;
 
-// 放手或觸控遭中斷時回中。
+// 放手時回中，保留尚未繪製的最後一段滑動。
 canvas.onlostpointercapture=function(event){
-  if(pointer?.id===event.pointerId) resetInput();
+  if(pointer?.id!==event.pointerId) return;
+  pointer=null;
+  stickX=stickY=0;
+  document.querySelector('i').style.transform='';
 };
 
 // 避免長按搖桿開啟選單。
@@ -308,15 +331,16 @@ function frame(now){
     const x=stickX+keys.has('ArrowRight')-keys.has('ArrowLeft');
     const y=stickY+keys.has('ArrowDown')-keys.has('ArrowUp');
     const length=Math.max(1,Math.hypot(x,y));
-    while(dt>0){
-      const part=Math.min(dt,1/60);
-      step(game,part,x/length,y/length);
-      dt-=part;
+    // 長距離滑動拆成小步，沿途仍檢查敵彈與補給。
+    const steps=Math.max(1,Math.ceil(dt*60),Math.ceil(Math.hypot(dragX,dragY)/5));
+    for(let i=0;i<steps;i++){
+      step(game,dt/steps,x/length,y/length,dragX/steps,dragY/steps);
       if(game.won || !game.hp){
         dialog(game.won?'win':'lose');
         break;
       }
     }
+    dragX=dragY=0;
     bank();
     el('skill').textContent=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
   }

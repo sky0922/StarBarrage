@@ -220,13 +220,13 @@ function enemiesStep(g,dt){
 }
 
 // 每一步更新秒數、玩家移動、射擊及碰撞。
-function step(g,dt,dx,dy){
+function step(g,dt,dx,dy,dragX=0,dragY=0){
   g.time+=dt;
   g.flash=Math.max(0,g.flash-dt);
   for(const key of ['fire','safe','fast','cool','ripple']) g[key]=Math.max(0,g[key]-dt);
   if(!g.safe) g.shieldStart=null;
-  g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt));
-  g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt));
+  g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt+dragX));
+  g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt+dragY));
   if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
   if(!g.fire) volley(g);
   for(const list of [g.lasers,g.bullets,g.drops,g.sparks]) advance(list,dt);
