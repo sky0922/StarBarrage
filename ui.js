@@ -107,8 +107,25 @@ function stageButton(i){
   return button;
 }
 
+// 換關與切換語言時保留本頁鎖定，重新載入後預設解鎖。
+function updatePageLock(){
+  const locked=document.documentElement.classList.contains('pageLocked');
+  const button=el('pageLock');
+  button.textContent=locked?'🔒':'🔓';
+  button.setAttribute('aria-pressed',String(locked));
+  button.setAttribute('aria-label',t('pageLock'));
+  button.title=t(locked?'pageUnlock':'pageLock');
+}
+
+// 固定外層視窗，保留戰場多指操作。
+el('pageLock').onclick=function togglePageLock(){
+  if(document.documentElement.classList.toggle('pageLocked')) window.scrollTo(0,0);
+  updatePageLock();
+};
+
 // 重繪機庫或商店。
 function menu(){
+  updatePageLock();
   mode='menu';
   document.documentElement.lang=profile.lang?'en':'zh-Hant';
   document.title=t('title');
