@@ -50,13 +50,25 @@ function arsenal(){
   sprite('exhaust','#32baff','<ellipse rx="42" ry="50" fill="url(#glow)"/><path d="M-13 -28H13L0 39Z" fill="white"/>');
 }
 
-// 建立各關環境、敵機與機庫機體。
-function buildArt(){
-  for(const theme of new Set(themes)){
-    loadModel(theme,theme);
-    loadModel(theme+'boss',theme+'-boss');
-    loadModel(theme+'drone',theme+'-drone');
+const themeCache=[];
+// 按需載入關卡，僅保留最近兩組大型素材。
+function ensureTheme(theme){
+  if(themeCache.includes(theme)) return;
+  if(themeCache.length>=2){
+    const old=themeCache.shift();
+    for(const suffix of ['','boss','drone']) delete sprites[old+suffix];
   }
+  themeCache.push(theme);
+  loadModel(theme,theme);
+  loadModel(theme+'boss',theme+'-boss');
+  loadModel(theme+'drone',theme+'-drone');
+}
+
+// 建立機庫機體與共用特效。
+function buildArt(){
+  sprite('emberGlow','#ff6310','<circle r="50" fill="url(#glow)"/>');
+  sprite('fireTongue','#ff6115',`<path d="M0 -48 C28 -16 -8 -9 20 5 Q37 45 0 48 Q-36 39 -22 8 L-14 17 Q-18 -5 0 -48"/>
+    <path d="M0 -9 Q-9 12 8 23 Q22 39 0 46 Q-23 40 0 -9" fill="#ffdc66"/>`);
   for(const [id,ship] of Object.entries(fleet)){
     loadModel(id,ship.theme+'-ship');
     for(let rank=1;rank<=5;rank++) upgrades(ship,rank);
@@ -87,6 +99,18 @@ function buildArt(){
   sprite('blood','#ed0038',`<circle r="50" fill="url(#glow)"/>
     <path d="M0 -42 Q44 22 0 27 Q-44 22 0 -42" stroke="#ffaeb6" stroke-width="4"/>
     <ellipse cx="-7" cy="6" rx="5" ry="9" fill="#fff"/>`);
+  sprite('blade','#51ffc8',`<ellipse rx="50" ry="42" fill="url(#glow)"/>
+    <path d="M-48 -21 Q0 21 48 -21 Q0 49 -48 -21" stroke="white" stroke-width="5"/>
+    <path d="M-32 -26 Q0 -4 32 -26 Q0 5 -32 -26" fill="white"/>`);
+  sprite('tornado','#a88aff',`<circle r="50" fill="url(#glow)" opacity=".6"/>
+    <path d="M-38 -28 Q0 -42 38 -28 L-4 37Z" opacity=".74"/>
+    <path d="M-40 -27 Q0 -6 40 -26 Q18 -40 -25 -34 M34 -16 Q12 1 -31 -14 M-24 -3 Q-6 10 22 0 M15 13 Q-4 21 -15 10 M-9 23 Q2 29 8 21" fill="none" stroke="#f7ebff" stroke-width="5"/>`);
+  sprite('drop','#458fff',`<circle r="50" fill="url(#glow)"/>
+    <path d="M0 -42 Q-42 18 0 29 Q42 18 0 -42" stroke="#c5ffff" stroke-width="5"/>
+    <ellipse cx="-7" cy="8" rx="5" ry="9" fill="white"/>`);
+  sprite('pearl','#265fff',`<circle r="50" fill="url(#glow)"/>
+    <circle r="28" stroke="#82faff" stroke-width="4"/>
+    <path d="M-22 2Q-16 -24 7 -19M-11 17Q11 25 20 3" fill="none" stroke="white" stroke-width="5"/>`);
   const icons={
     heal: `<path d="M-7 -21 H7 V-7 H21 V7 H7 V21 H-7 V7 H-21 V-7 H-7Z"/>
       <path fill="#036549" stroke="none" d="M-5 5H5V18H-5ZM7 0H19V5H7Z"/>`,
@@ -117,16 +141,87 @@ function buildArt(){
 }
 buildArt();
 
-// 慢速移動遠景，後兩關沿用相同場景的不同色調。
+// 岩壁火舌與餘燼共享遊戲時鐘，限制在兩側，避免和攻擊火球混淆。
+function lavaEdges(time){
+  if(reducedMotion.matches) return;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<6;i++){
+    const side=i%2?1:-1;
+    const x=240+side*222;
+    const y=155+i*106;
+    ctx.globalAlpha=.31+.08*Math.sin(time*5+i);
+    draw('emberGlow',x,y,125,148);
+    for(let j=0;j<5;j++){
+      const phase=(time*.91+j*.21+i*.37)%1;
+      const sway=Math.sin(time*4+i+j)*phase*12;
+      ctx.globalAlpha=.73*Math.sin(phase*Math.PI);
+      draw('fireTongue',x+side*(j*7-14)+sway,y-phase*46,22-11*phase,32+56*phase);
+      ctx.fillStyle='#ffb749';
+      ctx.fillRect(x+sway*2,y-42-phase*99,1.6,3);
+    }
+  }
+  ctx.restore();
+}
+
+// 風痕與雨絲共用一次描邊，天氣只在遠景出現，不參與碰撞。
+function weather(time,rain){
+  if(reducedMotion.matches) return;
+  const cfg=rules.weather;
+  ctx.save();
+  ctx.strokeStyle=rain?'#a9d9ff55':'#c7fff948';
+  ctx.lineWidth=rain?1:1.5;
+  ctx.beginPath();
+  const count=rain?cfg.rain:cfg.gusts;
+  for(let i=0;i<count;i++){
+    if(rain){
+      const travel=(time*(460+i%4*50)+i*139)%800;
+      const x=(i*197+770-travel*.31)%520;
+      ctx.moveTo(x,travel-25);
+      ctx.lineTo(x-5,travel-9);
+    }else{
+      const x=(time*(310+i%3*72)+i*229)%740-230;
+      const y=i*137%800+32*Math.sin(time*2+i);
+      ctx.moveTo(x,y);
+      ctx.bezierCurveTo(x+53,y-37,x+108,y+12,x+190,y-52);
+    }
+  }
+  ctx.stroke();
+  const flash=time%cfg.flashPeriod;
+  if(rain && flash<.32){
+    ctx.globalAlpha=.75*(1-flash/.32);
+    if(Math.floor(time/cfg.flashPeriod)%2){
+      ctx.translate(480,0);
+      ctx.scale(-1,1);
+    }
+    ctx.strokeStyle='#d8faff';
+    ctx.shadowColor='#61bcff';
+    ctx.shadowBlur=10;
+    ctx.lineWidth=1.6;
+    ctx.beginPath();
+    ctx.moveTo(84,0);
+    ctx.lineTo(48,67);
+    ctx.lineTo(69,59);
+    ctx.lineTo(24,140);
+    ctx.moveTo(52,88);
+    ctx.lineTo(88,116);
+    ctx.lineTo(87,133);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 依關卡繪製遠景與專屬天氣。
 function space(time,stage){
+  ensureTheme(themes[stage]);
   ctx.fillStyle='#050b17';
   ctx.fillRect(0,0,480,750);
-  ctx.save();
-  if(stage===4) ctx.filter='sepia(.85) saturate(1.8)';
   draw(themes[stage],240,375+20*Math.sin(time*.13),532,798);
-  ctx.restore();
   ctx.fillStyle=mode==='menu'?'#03091970':'#02061240';
   ctx.fillRect(0,0,480,750);
+  if(themes[stage]==='dragon') return lavaEdges(time);
+  if(themes[stage]==='storm') return weather(time,false);
+  if(themes[stage]==='palace') return weather(time,true);
   ctx.globalAlpha=.45;
   for(let i=1;i<86;i++){
     ctx.fillStyle=i%3?'#ccedff':'#a48cff';
@@ -362,6 +457,23 @@ function caveStorm(g){
 
 // 洞穴火球和血滴沿飛行方向拉出尾焰。
 function enemyShot(b){
+  if(b.key==='blade' || b.key==='drop'){
+    ctx.save();
+    ctx.translate(b.x,b.y);
+    ctx.rotate(Math.atan2(-b.dx,b.dy));
+    draw(b.key,0,0,b.r*4,b.r*4);
+    ctx.restore();
+    return;
+  }
+  if(b.key==='tornado'){
+    const tilt=reducedMotion.matches?0:Math.sin(b.age*17)*.22;
+    ctx.save();
+    ctx.translate(b.x,b.y);
+    ctx.rotate(tilt);
+    draw('tornado',0,0,48,55);
+    ctx.restore();
+    return;
+  }
   if(b.key!=='flame' && b.key!=='blood'){
     draw(b.key,b.x,b.y,b.r*4);
     return;
@@ -410,6 +522,7 @@ function victoryBurst(finish,p){
 
 // 過場只繪製最後一幀的物件，不再進行傷害與碰撞判定。
 function drawVictory(g,p){
+  ensureTheme(themes[g.stage]);
   ctx.save();
   if(reducedMotion.matches){
     ctx.globalAlpha=1-p;
@@ -443,11 +556,26 @@ function drawVictory(g,p){
 
 // 顯示戰場物件和即時狀態。
 function render(g) {
+  ensureTheme(themes[g.stage]);
+  const dragon=themes[g.stage]==='dragon';
   const cave=themes[g.stage]==='cave';
   if(cave) caveStorm(g);
   for(const e of g.enemies){
     const key=themes[g.stage]+(e.boss?"boss":"drone");
-    if(cave){
+    if(themes[g.stage]==='storm' || themes[g.stage]==='palace'){
+      const width=e.boss?288:e.r*3.6;
+      const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?3:9));
+      draw(key,e.x,e.y,width*(1+beat*.05),width*.5);
+    }else if(dragon){
+      const width=e.boss?288:e.r*3.9;
+      const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?4:10));
+      draw(key,e.x,e.y,width*(1+.045*beat),width*(e.boss?.48:.43));
+      if(e.breath){
+        const charge=e.breath===rules.dragon.breathCount?1-e.fire/rules.dragon.charge:1;
+        const size=18+charge*43;
+        draw('emberGlow',e.x,e.y+mouthOffset(g,e),size,size);
+      }
+    }else if(cave){
       const beat=Math.sin(e.age*(e.boss?4:12));
       const width=e.boss?288:e.r*3.7;
       ctx.save();

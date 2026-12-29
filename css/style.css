@@ -20,8 +20,12 @@ h1{font-size:10cqw;font-style:normal;letter-spacing:.5cqw;margin:-2cqw 0 1cqw;te
 img{display:block;margin:auto;filter:drop-shadow(0 0 10px var(--tint))}
 b{display:block;color:#ffd260;font-size:3.7cqw;letter-spacing:.35cqw}
 small{font-size:2.8cqw;display:block;color:#cedefa;line-height:1.55}
-#levels{margin-top:2cqw}
-#levels button{width:15cqw;font-size:4cqw}
+#routes nav{display:flex;align-items:center;margin-top:2cqw}
+#routes nav>button{width:10cqw;font-size:6cqw;padding:0}
+#levels{flex:1;gap:1.5cqw}
+#levels button{width:12cqw;font-size:4cqw;padding:2cqw 0;position:relative}
+#levels .locked{color:#a6b5c7}
+#levels .locked::after{content:"🔒";position:absolute;right:-.5cqw;top:-1cqw;font-size:2.5cqw}
 button.selected{border-color:#ffdf98;box-shadow:inset 0 0 17px #ffbf4055;background-color:#155088}
 .primary{background:linear-gradient(110deg,#fff3c5,#e0b973);color:#001e43;font-size:4.7cqw;box-shadow:0 0 22px #00dfff44;padding:2cqw}
 footer{font-size:2.6cqw}

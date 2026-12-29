@@ -16,7 +16,9 @@ const words = {
   max:['已達五星','Max rank'], upgrade:['升星','Upgrade'], short:['還差','Need'],
   bonus:['每星增加 12 HP 與 10% 基礎火力','Each star adds 12 HP and 10% base power'],
   warning:['無法寫入存檔','Unable to save'],
-  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','日冕核心'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Solar Core']]
+  prevPage:['上一頁','Previous page'], nextPage:['下一頁','Next page'],
+  clearFirst:['先通過第 {n} 關','Clear Stage {n} first'],
+  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','熔岩龍巢','暴風天峽','滄海龍宮'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Dragon Caldera','Tempest Gorge','Dragon Palace']]
 };
 
 

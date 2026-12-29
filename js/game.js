@@ -3,7 +3,7 @@ function createGame(id,rank,stage) {
   const ship=fleet[id];
   const hp=ship.hp+(rank-1)*rules.hpPerStar;
   return {
-    id,ship,rank,stage,hp,max:hp,x:240,y:584,
+    id,ship,rank,stage,scaling:Math.min(stage,rules.scalingCap),hp,max:hp,x:240,y:584,
     time:0,wave:0,next:1,fire:0,volleys:0,safe:0,fast:0,cool:0,
     shieldStart:null, ripple:0, hitAngle:0,
     kills:0,level:1,earned:0,won:false,pickups:0,
@@ -41,7 +41,7 @@ function spawn(g){
   const count=boss?1:4+g.wave%3;
   for(let i=0;i<count;i++){
     const heavy=(i+g.wave)%4===3;
-    const hp=boss?stages[g.stage][1]:(heavy?40:19)+g.stage*4;
+    const hp=boss?stages[g.stage][1]:(heavy?40:19)+g.scaling*4;
     const x=48+i*384/Math.max(1,count-1);
     g.enemies.push({
       boss,hp,max:hp,base:x,x:boss?240:x,y:-40-(i%2)*42,
@@ -53,19 +53,99 @@ function spawn(g){
   g.next+=rules.interval;
 }
 
+// 依敵人嘴部位置修正火焰起點和瞄準角度。
+function mouthOffset(g,e){
+  if(themes[g.stage]==='palace') return e.boss?45:12;
+  if(themes[g.stage]==='storm') return e.boss?8:10;
+  if(themes[g.stage]==='dragon') return e.boss?56:11;
+  if(themes[g.stage]==='cave') return e.boss?54:8;
+  return 0;
+}
+
 // 角度零指向下方，敵彈的外觀和傷害共用設定。
 function shoot(g,e,key,angle){
   const shot=rules.shots[key];
-  const speed=shot.speed+g.stage*6;
-  const mouth=themes[g.stage]==='cave'?(e.boss?54:8):0;
-  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage:shot.damage,
+  const speed=shot.speed+g.scaling*6;
+  const mouth=mouthOffset(g,e);
+  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage:shot.damage,age:0,
     dx:Math.sin(angle)*speed,dy:Math.cos(angle)*speed});
+}
+
+// 幼龍瞄準吐火，巨龍先鎖定方向再橫掃，半血後增加兩側火球。
+function breatheFire(g,e,aim){
+  const cfg=rules.dragon;
+  if(!e.boss){
+    shoot(g,e,'flame',aim);
+    if(e.key==='guard'){
+      shoot(g,e,'flame',aim-.29);
+      shoot(g,e,'flame',aim+.29);
+    }
+    e.fire=1.85;
+    return;
+  }
+  if(!e.breath){
+    e.breath=cfg.breathCount;
+    e.aim=Math.max(-.72,Math.min(.72,aim));
+    e.fire=cfg.charge;
+    return;
+  }
+  const progress=(cfg.breathCount-e.breath)/(cfg.breathCount-1);
+  const sweep=(progress*2-1)*cfg.spread*(e.round%2?-1:1);
+  shoot(g,e,'flame',e.aim+sweep);
+  if(e.hp<e.max/2 && e.breath%3===0){
+    shoot(g,e,'flame',e.aim+sweep-.45);
+    shoot(g,e,'flame',e.aim+sweep+.45);
+  }
+  e.breath--;
+  e.fire=e.breath?cfg.breathGap:cfg.rest;
+  if(!e.breath){
+    for(let i=-4;i<=4;i++) shoot(g,e,'flame',i*.29);
+    e.round++;
+  }
+}
+
+// 風刃扇面左右擺動，每三輪放出兩道慢速龍捲。
+function windAttack(g,e,aim){
+  if(!e.boss){
+    shoot(g,e,e.key==='guard'?'tornado':'blade',aim);
+    e.fire=2.2;
+    return;
+  }
+  const [,,count,delay,spin]=stages[g.stage];
+  const center=Math.sin(e.round*1.3)*spin;
+  for(let i=0;i<count;i++) shoot(g,e,'blade',center+(i-(count-1)/2)*.28);
+  if(e.round%3===1){
+    shoot(g,e,'tornado',aim-.36);
+    shoot(g,e,'tornado',aim+.36);
+  }
+  e.round++;
+  e.fire=delay;
+}
+
+// 飛天魚吐水滴或重水珠，神龍交替發射旋轉水環與交錯水波。
+function tideAttack(g,e,aim){
+  if(!e.boss){
+    shoot(g,e,e.key==='guard'?'pearl':'drop',aim);
+    e.fire=1.9;
+    return;
+  }
+  const [,,count,delay,spin]=stages[g.stage];
+  if(e.round%2===0){
+    for(let i=0;i<count;i++) shoot(g,e,'drop',i*2*Math.PI/count+spin*e.round);
+  }else{
+    for(let i=-3;i<=3;i++) shoot(g,e,'pearl',aim+i*.32);
+  }
+  e.round++;
+  e.fire=delay;
 }
 
 // 小怪瞄準玩家，頭目依關卡切換螺旋、交錯環及扇射。
 function attack(g,e){
   const cave=themes[g.stage]==='cave';
-  const aim=Math.atan2(g.x-e.x,g.y-e.y-(cave?(e.boss?54:8):0));
+  const aim=Math.atan2(g.x-e.x,g.y-e.y-mouthOffset(g,e));
+  if(themes[g.stage]==='dragon') return breatheFire(g,e,aim);
+  if(themes[g.stage]==='storm') return windAttack(g,e,aim);
+  if(themes[g.stage]==='palace') return tideAttack(g,e,aim);
   if(cave && !e.boss){
     shoot(g,e,'flame',aim);
     if(e.key==='guard'){
@@ -77,7 +157,7 @@ function attack(g,e){
   }
   if(!e.boss){
     shoot(g,e,e.key==='guard'?'gold':'pink',aim);
-    e.fire=2.6-g.stage*.18;
+    e.fire=2.6-g.scaling*.18;
     return;
   }
   const [,,count,delay,spin]=stages[g.stage];
@@ -87,7 +167,6 @@ function attack(g,e){
     if(g.stage===2) angle+=.17*Math.sin(i*2+e.round);
     if(g.stage>=3 && e.round%2) angle*=-1;
     shoot(g,e,cave?(i%3?'flame':'blood'):(i%4?'pink':'violet'),angle);
-    if(g.stage===4 && i%3===0) shoot(g,e,'gold',-angle);
   }
   if(e.round%3===2){
     for(let i=-1;i<=1;i++) shoot(g,e,cave?'blood':'gold',aim+i*.27);
@@ -161,6 +240,11 @@ function advance(list,dt){
   for(let i=list.length-1;i>=0;i--){
     const obj=list[i];
     obj.x+=obj.dx*dt;
+    if(obj.key==='tornado' || obj.key==='pearl'){
+      const tornado=obj.key==='tornado';
+      obj.age+=dt;
+      obj.x+=Math.cos(obj.age*(tornado?4:6))*(tornado?94:48)*dt;
+    }
     obj.y+=obj.dy*dt;
     if(obj.life!==undefined) obj.life-=dt;
     if(obj.life<=0 || obj.y>800 || obj.y< -100 || obj.x< -40 || obj.x>520) list.splice(i,1);
@@ -199,7 +283,7 @@ function enemiesStep(g,dt){
       e.y=Math.min(190,e.y+130*dt);
       e.x=240+96*Math.sin(e.age*.88);
     }else{
-      e.y+=(64+g.stage*5)*dt;
+      e.y+=(64+g.scaling*5)*dt;
       e.x=e.base+33*Math.sin(e.age*1.7+e.phase);
     }
     for(let j=g.lasers.length-1;j>=0 && e.hp>0;j--){

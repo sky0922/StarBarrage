@@ -95,11 +95,13 @@ function shipCard(id){
   return button;
 }
 
-// 建立關卡按鈕，未解鎖的關卡暫時停用。
+// 未解鎖關卡可預覽背景，出擊時仍須驗證進度。
 function stageButton(i){
   const button=document.createElement('button');
   button.textContent=String(i+1).padStart(2,'0');
-  button.disabled=i>=profile.open;
+  button.classList.toggle('locked',i>=profile.open);
+  button.title=t('names')[i]+(i>=profile.open?' · '+t('locked'):'');
+  button.setAttribute('aria-label',button.textContent+' '+button.title);
   button.classList.toggle('selected',stage===i);
   // 切換關卡背景及關名。
   button.onclick=function(){
@@ -108,6 +110,34 @@ function stageButton(i){
   };
   return button;
 }
+
+// 以選取關卡計算頁碼，跨頁返回時優先定位到已解鎖關卡。
+function showRoutes(){
+  const size=rules.stagesPerPage;
+  const page=Math.floor(stage/size);
+  const pages=Math.ceil(stages.length/size);
+  const start=page*size;
+  el('stage').textContent=t('stage')+'　'+t('names')[stage]+'　·　'+(page+1)+' / '+pages;
+  el('levels').replaceChildren();
+  for(let i=start;i<Math.min(start+size,stages.length);i++) el('levels').append(stageButton(i));
+  el('prevPage').disabled=page===0;
+  el('nextPage').disabled=page+1===pages;
+  for(const id of ['prevPage','nextPage']) el(id).setAttribute('aria-label',t(id));
+}
+
+// 跳至相鄰頁面並預覽該頁可玩的最新地圖。
+function turnPage(direction){
+  const size=rules.stagesPerPage;
+  const start=(Math.floor(stage/size)+direction)*size;
+  if(start<0 || start>=stages.length) return;
+  stage=Math.max(start,Math.min(profile.open-1,start+size-1,stages.length-1));
+  menu();
+}
+
+// 往前瀏覽地圖。
+el('prevPage').onclick=function(){ turnPage(-1); };
+// 往後瀏覽地圖。
+el('nextPage').onclick=function(){ turnPage(1); };
 
 // 音效偏好獨立於頁面鎖定，重新開啟遊戲仍保留。
 function updateSound(){
@@ -148,6 +178,7 @@ function menu(){
   updateSound();
   updatePageLock();
   mode='menu';
+  wake();
   document.documentElement.lang=profile.lang?'en':'zh-Hant';
   document.title=t('title');
   el('menu').hidden=false;
@@ -160,14 +191,12 @@ function menu(){
   el('ships').replaceChildren();
   for(const id in fleet) el('ships').append(shipCard(id));
   el('routes').hidden=shopOpen;
-  el('stage').textContent=t('stage')+'　/　'+t('names')[stage];
-  el('levels').replaceChildren();
-  for(let i=0;i<stages.length;i++) el('levels').append(stageButton(i));
+  showRoutes();
   const rank=profile.ranks[preview??profile.id];
   const cost=rules.prices[rank];
   const action=el('action');
-  action.disabled=shopOpen && (!cost || cost>profile.coins);
-  action.textContent='▶　'+t('launch');
+  action.disabled=shopOpen?(!cost || cost>profile.coins):stage>=profile.open;
+  action.textContent=stage>=profile.open?t('clearFirst').replace('{n}',stage):'▶　'+t('launch');
   if(shopOpen){
     action.textContent=cost?t(rank?'upgrade':'unlock')+'　':t('max');
     if(cost) action.append(coinLabel(cost));
@@ -210,9 +239,10 @@ function resetInput(){
 
 // 開始新一局或繼續暫停中的任務。
 function play(resume=false){
-  if(!profile.ranks[profile.id] || preview) return;
+  if(!profile.ranks[profile.id] || preview || stage>=profile.open) return;
   if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage);
   mode='play';
+  wake();
   gunSound.prepare(game.ship.weapon);
   resetInput();
   for(const key of ['menu','language','shop','dialog']) el(key).hidden=true;
@@ -242,6 +272,7 @@ function dialog(state){
   const afterVictory=mode==='victory' && state==='win';
   if(mode!=='play' && !afterVictory) return;
   mode=state;
+  stopFrames();
   gunSound.stop();
   resetInput();
   if(state!=='pause' && !afterVictory) settle();
@@ -351,13 +382,76 @@ window.onkeydown=function(event){
 };
 // 放開方向鍵就停止該方向。
 window.onkeyup=function(event){ keys.delete(event.code); };
-// 離開視窗時自動暫停。
-window.onblur=function(){ dialog('pause'); };
-
 let last=0;
+let lastInput=0;
+let frameId=0;
+let waitId=0;
+let active=document.hasFocus() && !document.hidden;
+
+// 取消唯一的畫格或降頻等待，重新喚醒時不補跑過期時間。
+function stopFrames(){
+  cancelAnimationFrame(frameId);
+  clearTimeout(waitId);
+  frameId=waitId=last=0;
+}
+
+// 只有前景動態畫面才排入下一幀。
+function queueFrame(){
+  waitId=0;
+  if(active && !frameId && (mode==='menu'||mode==='play'||mode==='victory')){
+    frameId=requestAnimationFrame(frame);
+  }
+}
+
+// 重設閒置起點，連續輸入不會建立多個繪圖迴圈。
+function wake(){
+  lastInput=performance.now();
+  if(waitId) clearTimeout(waitId);
+  queueFrame();
+}
+
+// 背景停繪並保留戰鬥，過關演出則停在原本進度。
+function sleepPage(){
+  active=false;
+  stopFrames();
+  if(mode==='play') dialog('pause');
+  else gunSound.stop();
+}
+
+// 回到前景才恢復機庫或過場，戰鬥仍需手動繼續。
+function checkFocus(){
+  if(document.hidden || !document.hasFocus()){
+    sleepPage();
+    return;
+  }
+  active=true;
+  wake();
+}
+
+window.addEventListener('blur',sleepPage);
+window.addEventListener('pagehide',sleepPage);
+window.addEventListener('focus',checkFocus);
+window.addEventListener('pageshow',checkFocus);
+document.addEventListener('visibilitychange',checkFocus);
+document.addEventListener('freeze',sleepPage);
+document.addEventListener('resume',checkFocus);
+for(const type of ['pointerdown','pointermove','keydown','wheel']){
+  window.addEventListener(type,wake,{passive:true});
+}
+
 // 限制單步時間，避免低畫格時子彈穿過碰撞區。
 function frame(now){
-  let dt=Math.min(.08,(now-last)/1000);
+  frameId=0;
+  if(!active) return;
+  const power=rules.power;
+  if(mode==='play' && (pointer || keys.size)) lastInput=now;
+  const idle=(now-lastInput)/1000;
+  if(idle>=power.sleepAfter && mode!=='victory'){
+    if(mode==='play') dialog('pause');
+    last=0;
+    return;
+  }
+  let dt=last?Math.min(.08,(now-last)/1000):0;
   last=now;
   if(mode==='play'){
     const x=stickX+keys.has('ArrowRight')-keys.has('ArrowLeft');
@@ -379,7 +473,8 @@ function frame(now){
     if(game.pickups!==pickups && mode!=='lose') gunSound.fire('pickup');
     dragX=dragY=0;
     bank();
-    el('skill').textContent=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
+    const caption=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
+    if(el('skill').textContent!==caption) el('skill').textContent=caption;
   }
   space(mode==='menu'?now/1000:game.time,stage);
   if(mode==='victory'){
@@ -391,10 +486,12 @@ function frame(now){
   }else if(mode!=='menu' && mode!=='win'){
     render(game);
   }
-  requestAnimationFrame(frame);
+  if(mode==='menu'){
+    const fps=idle>=power.slowAfter?power.idleFps:power.menuFps;
+    waitId=setTimeout(queueFrame,1000/fps);
+  }else queueFrame();
 }
 menu();
-requestAnimationFrame(frame);
 
 
 

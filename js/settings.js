@@ -1,4 +1,11 @@
 const rules = {
+  stagesPerPage:5,
+  // 一般敵人的基礎數值最多成長到第五關，後續以招式增加難度。
+  scalingCap:4,
+  weather:{gusts:19, rain:82, flashPeriod:5.4},
+  // 時間單位為秒，機庫降低更新頻率，戰鬥長時間無輸入則暫停。
+  power: {menuFps:30, idleFps:15, slowAfter:30, sleepAfter:60},
+  dragon: {charge:.55, breathCount:12, breathGap:.085, rest:1.15, spread:.76},
   sound: {volume:.38, pickupVolume:.68, limit:3},
   victorySeconds:1.85,
   dragScale: 1, // 戰場滑動距離倍率，搖桿仍依機體速度。
@@ -12,6 +19,10 @@ const rules = {
   bossArmor: .35, waves: 9, interval: 3.4, killCoins: 4, victoryCoins: 50,
   killsPerLevel: 4, maxLevel: 6, invulnerability: .85,
   shots: {
+    blade:{damage:13, radius:8, speed:147, color:'#51ffc8'},
+    tornado:{damage:20, radius:15, speed:69, color:'#b99aff'},
+    drop:{damage:12, radius:6, speed:133, color:'#008bff'},
+    pearl:{damage:19, radius:10, speed:91, color:'#476bff'},
     pink: {damage: 10, radius: 5, speed: 128, color: '#ff2680'},
     gold: {damage: 18, radius: 8, speed: 105, color: '#ff9a18'},
     flame: {damage: 12, radius: 6, speed: 137, color: '#ff6215'},
@@ -32,13 +43,15 @@ const fleet = {
   prism: {color:'#81ffff', hp:120, speed:270, delay:.18, damage:7, skill:'pulse', cooldown:15, theme:'ring', weapon:'lance', width:86}
 };
 // 依序為色相、頭目生命、環形彈數、發射間隔秒數、旋轉角度（弧度）
-const themes=['orbit','temple','ring','cave','orbit'];
+const themes=['orbit','temple','ring','cave','dragon','storm','palace'];
 const stages = [
   [195, 2700, 14, 1.2, .16],
   [280, 3200, 16, 1, -.21],
   [350, 3700, 18, .94, .32],
   [155, 4100, 21, .84, -.12],
-  [32, 4700, 24, .76, .24]
+  [32, 4700, 24, .76, .24],
+  [170, 5100, 9, .94, .32],
+  [208, 5600, 20, .85, .24]
 ];
 
 
