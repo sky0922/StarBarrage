@@ -111,6 +111,10 @@ function buildArt(){
   sprite('pearl','#265fff',`<circle r="50" fill="url(#glow)"/>
     <circle r="28" stroke="#82faff" stroke-width="4"/>
     <path d="M-22 2Q-16 -24 7 -19M-11 17Q11 25 20 3" fill="none" stroke="white" stroke-width="5"/>`);
+  sprite('sting','#ff6818',`<circle r="50" fill="url(#glow)"/>
+    <path d="M0 41L-19 -9 -9 -26 0 -18 9 -26 19 -9Z" fill="#ff7010" stroke="#fff5ab" stroke-width="4"/>
+    <path d="M0 30L-6 -6 0 -12 6 -6Z" fill="white"/>`);
+  sprite('petal','#ffacbf','<path d="M-38 30 Q-42 -28 12 -38 L17 -27 34 -29 Q39 29 -38 30" /><path d="M-34 26 Q-8 1 25 -19 Q-15 -9 -34 26" fill="#ffe4d9"/>');
   const icons={
     heal: `<path d="M-7 -21 H7 V-7 H21 V7 H7 V21 H-7 V7 H-21 V-7 H-7Z"/>
       <path fill="#036549" stroke="none" d="M-5 5H5V18H-5ZM7 0H19V5H7Z"/>`,
@@ -211,6 +215,28 @@ function weather(time,rain){
   ctx.restore();
 }
 
+const petals=[];
+// 首次進入花谷時建立固定數量的花瓣，以遊戲時間控制飄移與翻面。
+function blossomWind(time){
+  if(reducedMotion.matches) return;
+  while(petals.length<rules.weather.petals){
+    petals.push({x:Math.random()*480,y:Math.random()*800,speed:36+Math.random()*46,
+      phase:Math.random()*6.28,size:9+Math.random()*11});
+  }
+  ctx.save();
+  ctx.globalAlpha=.56;
+  for(const p of petals){
+    const angle=p.phase+time*1.4;
+    const x=(p.x+time*23+32*Math.sin(angle*.5)+540)%540-30;
+    ctx.save();
+    ctx.translate(x,(p.y+time*p.speed)%800-25);
+    ctx.rotate(angle);
+    draw('petal',0,0,p.size,p.size*(.2+.7*Math.abs(Math.sin(angle))));
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // 依關卡繪製遠景與專屬天氣。
 function space(time,stage){
   ensureTheme(themes[stage]);
@@ -222,6 +248,7 @@ function space(time,stage){
   if(themes[stage]==='dragon') return lavaEdges(time);
   if(themes[stage]==='storm') return weather(time,false);
   if(themes[stage]==='palace') return weather(time,true);
+  if(themes[stage]==='hive') return blossomWind(time);
   ctx.globalAlpha=.45;
   for(let i=1;i<86;i++){
     ctx.fillStyle=i%3?'#ccedff':'#a48cff';
@@ -457,7 +484,7 @@ function caveStorm(g){
 
 // 洞穴火球和血滴沿飛行方向拉出尾焰。
 function enemyShot(b){
-  if(b.key==='blade' || b.key==='drop'){
+  if(b.key==='blade' || b.key==='drop' || b.key==='sting'){
     ctx.save();
     ctx.translate(b.x,b.y);
     ctx.rotate(Math.atan2(-b.dx,b.dy));
@@ -562,7 +589,11 @@ function render(g) {
   if(cave) caveStorm(g);
   for(const e of g.enemies){
     const key=themes[g.stage]+(e.boss?"boss":"drone");
-    if(themes[g.stage]==='storm' || themes[g.stage]==='palace'){
+    if(themes[g.stage]==='hive'){
+      const width=e.boss?288:e.r*3.5;
+      const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?15:26));
+      draw(key,e.x,e.y,width*(1+.05*beat),width*.53);
+    }else if(themes[g.stage]==='storm' || themes[g.stage]==='palace'){
       const width=e.boss?288:e.r*3.6;
       const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?3:9));
       draw(key,e.x,e.y,width*(1+beat*.05),width*.5);

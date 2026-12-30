@@ -1,4 +1,5 @@
 const words = {
+  randomStage:['隨機關卡','Random Stage'],
   sound:['遊戲音效','Game sounds'],
   pageLock:['鎖定遊戲頁面','Lock game page'], pageUnlock:['解除頁面鎖定','Unlock game page'],
   title:['星耀彈幕','Star Barrage'], shop:['升星商店','Workshop'], back:['返回機庫','Hangar'],
@@ -18,7 +19,7 @@ const words = {
   warning:['無法寫入存檔','Unable to save'],
   prevPage:['上一頁','Previous page'], nextPage:['下一頁','Next page'],
   clearFirst:['先通過第 {n} 關','Clear Stage {n} first'],
-  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','熔岩龍巢','暴風天峽','滄海龍宮'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Dragon Caldera','Tempest Gorge','Dragon Palace']]
+  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','熔岩龍巢','暴風天峽','滄海龍宮','百花蜂谷'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Dragon Caldera','Tempest Gorge','Dragon Palace','Blossom Hive']]
 };
 
 

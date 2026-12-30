@@ -1,8 +1,12 @@
 // 新的一局只繼承機體星級，重置所有臨時加成。
 function createGame(id,rank,stage) {
   const ship=fleet[id];
+  const challenge=stage+1>=rules.challenge.firstStage;
   const hp=ship.hp+(rank-1)*rules.hpPerStar;
   return {
+    enemySpeed:challenge?rules.challenge.bulletSpeed:1,
+    bossDamage:challenge?rules.challenge.bossDamage:1,
+    coinRate:challenge?rules.challenge.coins:1,
     id,ship,rank,stage,scaling:Math.min(stage,rules.scalingCap),hp,max:hp,x:240,y:584,
     time:0,wave:0,next:1,fire:0,volleys:0,safe:0,fast:0,cool:0,
     shieldStart:null, ripple:0, hitAngle:0,
@@ -55,6 +59,7 @@ function spawn(g){
 
 // 依敵人嘴部位置修正火焰起點和瞄準角度。
 function mouthOffset(g,e){
+  if(themes[g.stage]==='hive') return e.boss?52:11;
   if(themes[g.stage]==='palace') return e.boss?45:12;
   if(themes[g.stage]==='storm') return e.boss?8:10;
   if(themes[g.stage]==='dragon') return e.boss?56:11;
@@ -65,9 +70,10 @@ function mouthOffset(g,e){
 // 角度零指向下方，敵彈的外觀和傷害共用設定。
 function shoot(g,e,key,angle){
   const shot=rules.shots[key];
-  const speed=shot.speed+g.scaling*6;
+  const speed=(shot.speed+g.scaling*6)*g.enemySpeed;
+  const damage=shot.damage*(e.boss?g.bossDamage:1);
   const mouth=mouthOffset(g,e);
-  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage:shot.damage,age:0,
+  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage,age:0,rate:g.enemySpeed,
     dx:Math.sin(angle)*speed,dy:Math.cos(angle)*speed});
 }
 
@@ -139,6 +145,28 @@ function tideAttack(g,e,aim){
   e.fire=delay;
 }
 
+// 蜜蜂瞄準射擊，虎頭蜂交替使用六角蜂巢彈幕與扇形毒針。
+function hiveAttack(g,e,aim){
+  if(!e.boss){
+    shoot(g,e,e.key==='guard'?'gold':'sting',aim);
+    e.fire=2;
+    return;
+  }
+  const [,,sides,delay,spin]=stages[g.stage];
+  if(e.round%3===2){
+    for(let i=-3;i<=3;i++) shoot(g,e,'sting',aim+i*.21);
+  }else{
+    for(let i=0;i<sides;i++){
+      const angle=i*2*Math.PI/sides+spin*e.round;
+      shoot(g,e,'gold',angle);
+      shoot(g,e,'sting',angle-.17);
+      shoot(g,e,'sting',angle+.17);
+    }
+  }
+  e.round++;
+  e.fire=delay;
+}
+
 // 小怪瞄準玩家，頭目依關卡切換螺旋、交錯環及扇射。
 function attack(g,e){
   const cave=themes[g.stage]==='cave';
@@ -146,6 +174,7 @@ function attack(g,e){
   if(themes[g.stage]==='dragon') return breatheFire(g,e,aim);
   if(themes[g.stage]==='storm') return windAttack(g,e,aim);
   if(themes[g.stage]==='palace') return tideAttack(g,e,aim);
+  if(themes[g.stage]==='hive') return hiveAttack(g,e,aim);
   if(cave && !e.boss){
     shoot(g,e,'flame',aim);
     if(e.key==='guard'){
@@ -222,13 +251,13 @@ function collect(g,key){
 // 擊破敵機時取得經驗、金幣及輪替補給。
 function destroy(g,e){
   burst(g,e,'#ffb245');
-  g.earned+=rules.killCoins;
+  g.earned+=rules.killCoins*g.coinRate;
   g.kills++;
   g.level=Math.min(rules.maxLevel,1+Math.floor(g.kills/rules.killsPerLevel));
   if(e.boss){
     g.finish={x:e.x,y:e.y,elapsed:0};
     g.won=true;
-    g.earned+=rules.victoryCoins;
+    g.earned+=rules.victoryCoins*g.coinRate;
   }else if(g.kills%3===0){
     const keys=Object.keys(rules.items);
     g.drops.push({base:e.x,x:e.x,y:e.y,dx:0,dy:rules.pickup.speed,key:keys[(g.kills/3-1)%keys.length]});
@@ -242,8 +271,9 @@ function advance(list,dt){
     obj.x+=obj.dx*dt;
     if(obj.key==='tornado' || obj.key==='pearl'){
       const tornado=obj.key==='tornado';
-      obj.age+=dt;
-      obj.x+=Math.cos(obj.age*(tornado?4:6))*(tornado?94:48)*dt;
+      const travel=dt*obj.rate;
+      obj.age+=travel;
+      obj.x+=Math.cos(obj.age*(tornado?4:6))*(tornado?94:48)*travel;
     }
     obj.y+=obj.dy*dt;
     if(obj.life!==undefined) obj.life-=dt;
@@ -299,7 +329,7 @@ function enemiesStep(g,dt){
       g.enemies.splice(i,1);
       continue;
     }
-    if(hitsEnemy(e,g,4)) hurt(g,20);
+    if(hitsEnemy(e,g,4)) hurt(g,20*(e.boss?g.bossDamage:1));
     e.fire-=dt;
     if(e.fire<=0 && e.y<670 && e.y>30) attack(g,e);
   }

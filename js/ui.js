@@ -28,6 +28,7 @@ function loadProfile(){
 
 const profile=loadProfile();
 let stage=0;
+let remainingStages=null;
 let shopOpen=false;
 let preview=null;
 let game=null;
@@ -175,6 +176,7 @@ el('pageLock').onclick=function togglePageLock(){
 
 // 重繪機庫或商店。
 function menu(){
+  remainingStages=null;
   updateSound();
   updatePageLock();
   mode='menu';
@@ -280,7 +282,11 @@ function dialog(state){
   el('dialog').hidden=false;
   document.querySelector('h2').textContent=t(state);
   document.querySelector('p').replaceChildren(t('names')[stage]+'　',coinLabel('+'+game.earned));
-  el('again').textContent=t(state==='pause'?'resume':game.won && stage<stages.length-1?'next':'retry');
+  const finalStage=stage===stages.length-1;
+  el('randomStage').hidden=state!=='win' || stages.length<2 || (!finalStage && !remainingStages);
+  el('randomStage').textContent='⚄　'+t('randomStage');
+  const next=game.won && !finalStage && !remainingStages;
+  el('again').textContent=t(state==='pause'?'resume':next?'next':'retry');
   el('home').textContent=t('back');
   bank();
 }
@@ -356,9 +362,24 @@ el('skill').onpointerdown=function(){
 };
 // 暫停戰鬥。
 el('pause').onclick=function(){ dialog('pause'); };
-// 繼續遊戲、前往下一關或重玩。
+// 最終關過關後將其他地圖逐一抽完，再開始下一輪，避免連續重複。
+el('randomStage').onclick=function(){
+  if(mode!=='win' || el('randomStage').hidden) return;
+  if(!remainingStages?.length){
+    remainingStages=[];
+    for(let i=0;i<Math.min(profile.open,stages.length);i++){
+      if(i!==stage) remainingStages.push(i);
+    }
+  }
+  if(!remainingStages.length) return;
+  const index=Math.floor(Math.random()*remainingStages.length);
+  stage=remainingStages.splice(index,1)[0];
+  play();
+};
+
+// 繼續遊戲、前往下一關或重玩。隨機模式重玩保留目前地圖。
 el('again').onclick=function(){
-  if(game.won && stage<stages.length-1) stage++;
+  if(game.won && !remainingStages && stage<stages.length-1) stage++;
   play(mode==='pause');
 };
 // 離場時保留尚未結算的獎勵。
