@@ -1,5 +1,7 @@
 const words = {
   randomStage:['隨機關卡','Random Stage'],
+  refresh:['重新整理遊戲','Refresh game'],
+  refreshConfirm:['重新整理會結束這局並保留已取得的金幣。要繼續嗎？','Refresh and end this run? You will keep the coins you earned.'],
   sound:['遊戲音效','Game sounds'],
   pageLock:['鎖定遊戲頁面','Lock game page'], pageUnlock:['解除頁面鎖定','Unlock game page'],
   title:['星耀彈幕','Star Barrage'], shop:['升星商店','Workshop'], back:['返回機庫','Hangar'],

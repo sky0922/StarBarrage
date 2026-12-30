@@ -141,6 +141,23 @@ el('prevPage').onclick=function(){ turnPage(-1); };
 // 往後瀏覽地圖。
 el('nextPage').onclick=function(){ turnPage(1); };
 
+// 主動刷新時保留其他網址參數和存檔，取代當前歷史項目。
+el('refresh').onclick=function(){
+  if(mode==='play' || mode==='pause'){
+    if(!window.confirm(t('refreshConfirm'))) return;
+    settle();
+  }
+  stopFrames();
+  gunSound.stop();
+  if(location.protocol==='file:'){
+    location.reload();
+    return;
+  }
+  const url=new URL(location.href);
+  url.searchParams.set('refresh',Date.now().toString());
+  location.replace(url.href);
+};
+
 // 音效偏好獨立於頁面鎖定，重新開啟遊戲仍保留。
 function updateSound(){
   const button=el('sound');
@@ -179,6 +196,8 @@ el('pageLock').onclick=function togglePageLock(){
 function menu(){
   el('panel').hidden=el('ceremony').hidden=true;
   remainingStages=null;
+  el('refresh').title=t('refresh');
+  el('refresh').setAttribute('aria-label',t('refresh'));
   updateSound();
   updatePageLock();
   mode='menu';

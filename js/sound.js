@@ -18,7 +18,7 @@ const gunSound = {
   // 射擊與拾取分開載入，避免速射截斷拾取提示。
   async load(weapon){
     if(profile.muted) return;
-    const file='assets/'+weapon+'.wav'+(weapon==='nova'?'?v=boom1':'');
+    const file=gameAsset('assets/'+weapon+'.wav'+(weapon==='nova'?'?v=boom1':''));
     try{
       if(location.protocol==='file:' || !window.AudioContext){
         if(this.local.has(weapon)) return;

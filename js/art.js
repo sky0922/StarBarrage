@@ -17,7 +17,7 @@ function sprite(key, color, body) {
 // 預載獨立素材，機庫及戰場共用同一張圖片。
 function loadModel(key,file){
   const image=new Image();
-  image.src='assets/'+file+'.webp';
+  image.src=gameAsset('assets/'+file+'.webp');
   sprites[key]=image;
 }
 

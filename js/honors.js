@@ -1,6 +1,6 @@
 let award=null;
 const goldImage=new Image();
-goldImage.src='gold.svg';
+goldImage.src=gameAsset('gold.svg');
 
 // 比較目前與下一星的實戰數值，滿星時只列現值。
 function previewStats(id,rank){
