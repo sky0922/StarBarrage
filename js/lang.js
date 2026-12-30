@@ -1,4 +1,8 @@
 const words = {
+  incoming:['警報　新的威脅接近中','WARNING   •   INCOMING'],
+  penguin:['冰晶帝王企鵝','Crystal Emperor'],
+  wolf:['極寒銀月狼王','Silvermoon Wolf'],
+  bear:['遠古冰甲熊王','Glacial Bear King'],
   randomStage:['隨機關卡','Random Stage'],
   refresh:['重新整理遊戲','Refresh game'],
   refreshConfirm:['重新整理會結束這局並保留已取得的金幣。要繼續嗎？','Refresh and end this run? You will keep the coins you earned.'],

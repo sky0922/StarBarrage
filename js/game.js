@@ -4,7 +4,7 @@ function createGame(id,rank,stage,tier=0) {
   const diff=difficulties[tier];
   const hp=ship.hp;
   return {
-    tier,diff,enemySpeed:diff.speed,bossDamage:diff.bossDamage,coinRate:diff.coins,
+    group:0,bossesLeft:1,waitUntil:0,tier,diff,enemySpeed:diff.speed,bossDamage:diff.bossDamage,coinRate:diff.coins,
     overdrive:0,echo:0,stormUntil:0,crystalAt:0,revived:false,
     id,ship,rank,stage,scaling:Math.min(stage,rules.scalingCap),hp,max:hp,x:240,y:584,
     time:0,wave:0,next:1,fire:0,volleys:0,safe:0,fast:0,cool:0,
@@ -45,16 +45,21 @@ function activate(g){
 
 // 普通波次輪替編隊，最後召喚關卡頭目。
 function spawn(g){
-  const boss=g.wave===rules.waves;
-  if(boss && stages[g.stage].theme==='cave') g.bossArrival=g.time;
-  const count=boss?1:4+g.wave%3;
+  if(g.wave===rules.waves){
+    startBossGroup(g);
+    g.wave++;
+    return;
+  }
+  const stage=stages[g.stage];
+  const count=4+g.wave%3;
   for(let i=0;i<count;i++){
+    const theme=stage.minions?.[(i+g.wave)%stage.minions.length]??stage.theme;
     const heavy=(i+g.wave)%4===3;
-    const hp=boss?stages[g.stage].hp:(heavy?40:19)+g.scaling*4;
-    const x=48+i*384/Math.max(1,count-1);
+    const hp=(heavy?40:19)+g.scaling*4+(theme==='bear'?19:0);
+    const x=48+i*384/(count-1);
     g.enemies.push(tuneEnemy(g,{
-      boss,hp,max:hp,base:x,x:boss?240:x,y:-40-(i%2)*42,
-      key:boss?'boss':heavy?'guard':'drone',r:boss?61:heavy?22:17,
+      boss:false,theme,hp,base:x,x,y:-40-(i%2)*42,
+      key:heavy?'guard':'drone',r:heavy?22:17,
       age:0,fire:1.8+i*.24,round:0,phase:g.wave
     }));
   }
@@ -64,12 +69,13 @@ function spawn(g){
 
 // 依敵人嘴部位置修正火焰起點和瞄準角度。
 function mouthOffset(g,e){
-  if(stages[g.stage].theme==='rex') return e.boss?5:0;
-  if(stages[g.stage].theme==='hive') return e.boss?52:11;
-  if(stages[g.stage].theme==='palace') return e.boss?45:12;
-  if(stages[g.stage].theme==='storm') return e.boss?8:10;
-  if(stages[g.stage].theme==='dragon') return e.boss?56:11;
-  if(stages[g.stage].theme==='cave') return e.boss?54:8;
+  const theme=e.theme??stages[g.stage].theme;
+  if(theme==='rex') return e.boss?5:0;
+  if(theme==='hive') return e.boss?52:11;
+  if(theme==='palace') return e.boss?45:12;
+  if(theme==='storm') return e.boss?8:10;
+  if(theme==='dragon') return e.boss?56:11;
+  if(theme==='cave') return e.boss?54:8;
   return 0;
 }
 
@@ -81,9 +87,11 @@ function shoot(g,e,key,angle){
   const damage=Math.round(shot.damage*(e.boss?g.bossDamage:g.diff.damage));
   const dx=Math.sin(angle)*speed;
   const dy=Math.cos(angle)*speed;
-  const mouth=mouthOffset(g,e);
-  g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage,age:0,rate:g.enemySpeed,
-    dx,dy,baseX:dx,baseY:dy});
+  const mouth=mouthOffset(g,e)*(e.scale??1);
+  const shotData={owner:e.boss?e.slot:null,key,x:e.x,y:e.y+mouth,r:shot.radius,damage,age:0,rate:g.enemySpeed,
+    dx,dy,baseX:dx,baseY:dy};
+  g.bullets.push(shotData);
+  return shotData;
 }
 
 // 幼龍瞄準吐火，巨龍先鎖定方向再橫掃，半血後增加兩側火球。
@@ -126,7 +134,7 @@ function windAttack(g,e,aim){
     e.fire=2.2;
     return;
   }
-  const {count,delay,spin}=stages[g.stage];
+  const {count,delay,spin}=e.spec??stages[g.stage];
   const center=Math.sin(e.round*1.3)*spin;
   for(let i=0;i<count;i++) shoot(g,e,'blade',center+(i-(count-1)/2)*.28);
   if(e.round%3===1){
@@ -144,7 +152,7 @@ function tideAttack(g,e,aim){
     e.fire=1.9;
     return;
   }
-  const {count,delay,spin}=stages[g.stage];
+  const {count,delay,spin}=e.spec??stages[g.stage];
   if(e.round%2===0){
     for(let i=0;i<count;i++) shoot(g,e,'drop',i*2*Math.PI/count+spin*e.round);
   }else{
@@ -161,7 +169,7 @@ function hiveAttack(g,e,aim){
     e.fire=2;
     return;
   }
-  const {count:sides,delay,spin}=stages[g.stage];
+  const {count:sides,delay,spin}=e.spec??stages[g.stage];
   if(e.round%3===2){
     for(let i=-3;i<=3;i++) shoot(g,e,'sting',aim+i*.21);
   }else{
@@ -188,7 +196,7 @@ function rexAttack(g,e,aim){
     e.fire=2.15;
     return;
   }
-  const {count,delay,spin}=stages[g.stage];
+  const {count,delay,spin}=e.spec??stages[g.stage];
   if(e.round%3!==2){
     const shift=e.round%3===0?0:spin;
     for(let i=0;i<count;i++) shoot(g,e,'flame',(i-(count-1)/2)*cfg.spread+shift);
@@ -214,13 +222,15 @@ function rexAttack(g,e,aim){
 
 // 小怪瞄準玩家，頭目依關卡切換螺旋、交錯環及扇射。
 function attack(g,e){
-  const cave=stages[g.stage].theme==='cave';
-  const aim=Math.atan2(g.x-e.x,g.y-e.y-mouthOffset(g,e));
-  if(stages[g.stage].theme==='rex') return rexAttack(g,e,aim);
-  if(stages[g.stage].theme==='dragon') return breatheFire(g,e,aim);
-  if(stages[g.stage].theme==='storm') return windAttack(g,e,aim);
-  if(stages[g.stage].theme==='palace') return tideAttack(g,e,aim);
-  if(stages[g.stage].theme==='hive') return hiveAttack(g,e,aim);
+  const theme=e.theme??stages[g.stage].theme;
+  const cave=theme==='cave';
+  const aim=Math.atan2(g.x-e.x,g.y-e.y-mouthOffset(g,e)*(e.scale??1));
+  if(theme==='penguin' || theme==='wolf' || theme==='bear') return polarAttack(g,e,aim);
+  if(theme==='rex') return rexAttack(g,e,aim);
+  if(theme==='dragon') return breatheFire(g,e,aim);
+  if(theme==='storm') return windAttack(g,e,aim);
+  if(theme==='palace') return tideAttack(g,e,aim);
+  if(theme==='hive') return hiveAttack(g,e,aim);
   if(cave && !e.boss){
     shoot(g,e,'flame',aim);
     if(e.key==='guard'){
@@ -235,11 +245,11 @@ function attack(g,e){
     e.fire=2.6-g.scaling*.18;
     return;
   }
-  const {count,delay,spin}=stages[g.stage];
+  const {count,delay,spin}=e.spec??stages[g.stage];
   for(let i=0;i<count;i++){
     let angle=i*Math.PI*2/count+e.round*spin;
-    if(stages[g.stage].theme==='temple') angle+=.22*Math.sin(4*angle);
-    if(stages[g.stage].theme==='ring') angle+=.17*Math.sin(i*2+e.round);
+    if(theme==='temple') angle+=.22*Math.sin(4*angle);
+    if(theme==='ring') angle+=.17*Math.sin(i*2+e.round);
     if(cave && e.round%2) angle*=-1;
     shoot(g,e,cave?(i%3?'flame':'blood'):(i%4?'pink':'violet'),angle);
   }
@@ -299,13 +309,11 @@ function collect(g,key){
 function destroy(g,e){
   burst(g,e,'#ffb245');
   if(e.summoned) return;
-  g.earned+=rules.killCoins*g.coinRate;
+  if(!e.boss) g.earned+=rules.killCoins*g.coinRate;
   g.kills++;
   g.level=Math.min(rules.maxLevel,g.ship.level+Math.floor(g.kills/rules.killsPerLevel));
   if(e.boss){
-    g.finish={x:e.x,y:e.y,elapsed:0};
-    g.won=true;
-    g.earned+=rules.victoryCoins*g.coinRate;
+    defeatBoss(g,e);
   }else if(g.kills%3===0){
     const keys=Object.keys(rules.items);
     g.drops.push({base:e.x,x:e.x,y:e.y,dx:0,dy:rules.pickup.speed,key:keys[(g.kills/3-1)%keys.length]});
@@ -348,7 +356,7 @@ function hurt(g,damage){
 function hitsEnemy(e,obj,padding){
   if(near(e,obj,e.r+padding)) return true;
   if(!e.boss) return false;
-  return Math.hypot((obj.x-e.x)/128,(obj.y-e.y)/31)<1;
+  return Math.hypot((obj.x-e.x)/128,(obj.y-e.y)/31)<(e.scale??1);
 }
 
 // 在彈著位置短暫迸出與武器同色的碎光。
@@ -365,14 +373,9 @@ function enemiesStep(g,dt){
     const e=g.enemies[i];
     e.age+=dt;
     if(e.boss){
-      if(!e.jet) e.y=Math.min(190,e.y+130*dt);
-      // 暴龍蓄力時固定位置，結束後由原位置繼續走動。
-      if(!e.jet){
-        e.walk=(e.walk??0)+dt;
-        e.x=240+96*Math.sin(e.walk*.88);
-      }
+      moveBoss(e,dt);
     }else{
-      e.y+=(64+g.scaling*5)*dt;
+      e.y+=(64+g.scaling*5)*(e.theme==='wolf'?1.36:1)*dt;
       e.x=e.base+33*Math.sin(e.age*1.7+e.phase);
     }
     for(let j=g.lasers.length-1;j>=0 && e.hp>0;j--){
@@ -409,6 +412,8 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
   g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt+dragX));
   g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt+dragY));
   if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
+  if(g.waitUntil && g.time>=g.waitUntil) startBossGroup(g);
+  if(stages[g.stage].bossGroups) steerIce(g,dt);
   if(!g.fire) volley(g);
   starEffects(g,dt);
   for(const list of [g.lasers,g.bullets,g.drops,g.sparks]) advance(list,dt);
@@ -427,6 +432,10 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
     g.cues.add('expire');
   }
   enemiesStep(g,dt);
+  if(g.waitUntil){
+    g.bullets.length=0;
+    g.enemies.length=0;
+  }
   if(g.won) return;
   for(let i=g.bullets.length-1;i>=0;i--){
     const b=g.bullets[i];
@@ -444,7 +453,7 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
       }
       if(b.key==='blood' && !g.safe){
         for(const boss of g.enemies){
-          if(!boss.boss) continue;
+          if(!boss.boss || (b.owner!=null && boss.slot!==b.owner)) continue;
           boss.hp=Math.min(boss.max,boss.hp+rules.cave.drain);
           boss.drainUntil=g.time+.32;
         }

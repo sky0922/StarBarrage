@@ -9,5 +9,14 @@ const stages=[
   {id:'storm',theme:'storm',names:['暴風天峽','Tempest Gorge'],hp:5100,count:9,delay:.94,spin:.32},
   {id:'palace',theme:'palace',names:['滄海龍宮','Dragon Palace'],hp:5600,count:20,delay:.85,spin:.24},
   {id:'hive',theme:'hive',names:['百花蜂谷','Blossom Hive'],hp:6100,count:6,delay:.94,spin:.18},
-  {id:'rex',theme:'rex',names:['熔岩裂谷','Magma Rift'],hp:6600,count:11,delay:1.12,spin:.09}
+  {id:'rex',theme:'rex',names:['熔岩裂谷','Magma Rift'],hp:6600,count:11,delay:1.12,spin:.09},
+  {id:'polar',theme:'polar',names:['極光冰原','Aurora Frostlands'],
+    minions:['penguin','wolf','bear'],bossGroups:[['penguin'],['wolf'],['bear']]}
 ];
+
+// 一般關卡的頭目可由關卡 ID 借用。特殊頭目單獨設定，不依賴背景或關卡順序。
+const bossTypes=new Map();
+for(const stage of stages) if(!stage.bossGroups) bossTypes.set(stage.id,stage);
+bossTypes.set('penguin',{theme:'penguin',hp:2800,coins:50,count:13,delay:.94,spin:.26});
+bossTypes.set('wolf',{theme:'wolf',hp:3200,coins:70,count:3,delay:1.08,spin:.18});
+bossTypes.set('bear',{theme:'bear',hp:4500,coins:100,count:18,delay:1.25,spin:.15});

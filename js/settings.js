@@ -6,6 +6,8 @@ const rules = {
   awardSeconds:5,
   // 時間單位為秒，機庫降低更新頻率，戰鬥長時間無輸入則暫停。
   power: {menuFps:30, idleFps:15, slowAfter:30, sleepAfter:60},
+  encounter:{rest:3,warning:1.6,stagger:1.45,groupDelay:1.38},
+  polar:{snow:55,storm:96,tracking:.55,slam:.62,burstGap:.21},
   rex: {charge:.9, volley:6, gap:.105, spread:.19, recovery:1.35},
   dragon: {charge:.55, breathCount:12, breathGap:.085, rest:1.15, spread:.76},
   sound: {
@@ -23,6 +25,9 @@ const rules = {
   bossArmor: .35, waves: 9, interval: 3.4, killCoins: 4, victoryCoins: 50,
   killsPerLevel: 4, maxLevel: 6, invulnerability: .85,
   shots: {
+    snowball:{damage:11,radius:7,speed:129,color:'#409bff'},
+    icicle:{damage:14,radius:6,speed:174,color:'#31cfff'},
+    hail:{damage:19,radius:11,speed:108,color:'#9c78ff'},
     sting:{damage:11, radius:6, speed:134, color:'#ff6613'},
     blade:{damage:13, radius:8, speed:147, color:'#51ffc8'},
     tornado:{damage:20, radius:15, speed:69, color:'#b99aff'},

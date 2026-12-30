@@ -26,7 +26,7 @@ function tuneEnemy(g,e){
 // 深淵與噩夢的援軍只協助戰鬥，不產生額外金幣或道具。
 function summonGuard(g,e){
   if(g.enemies.length>=5) return;
-  g.enemies.push(tuneEnemy(g,{boss:false,base:e.x,x:e.x,y:e.y+36,
+  g.enemies.push(tuneEnemy(g,{boss:false,theme:e.theme,base:e.x,x:e.x,y:e.y+36,
     hp:24,key:'drone',r:17,age:0,fire:1,round:0,phase:e.age,summoned:true}));
 }
 
@@ -38,7 +38,8 @@ function enemyVolley(g,e){
   const ratio=e.hp/e.max;
   const rage=e.boss && g.tier>=1 && ratio<combatLimits.rage;
   // 保留暴龍完整的預警時間，射擊間隔仍受難度影響。
-  if(e.jet!==rules.rex.volley) e.fire/=g.diff.rate*(rage?1.18:1);
+  if(e.jet!==rules.rex.volley && !e.slam) e.fire/=g.diff.rate*(rage?1.18:1);
+  if(e.size>1 && !e.jet && !e.breath && !e.pack) e.fire*=rules.encounter.groupDelay;
   if(!e.boss || end===start) return;
   for(let i=start;i<end;i++){
     const b=g.bullets[i];
@@ -59,8 +60,10 @@ function enemyVolley(g,e){
 function extraAttacks(g,e){
   if(g.tier<2 || e.y<60 || e.y>610) return;
   const angle=Math.atan2(g.x-e.x,g.y-e.y);
-  const key=stages[g.stage].theme==='palace'?'drop':stages[g.stage].theme==='storm'?'blade':
-    (stages[g.stage].theme==='dragon' || stages[g.stage].theme==='rex')?'flame':stages[g.stage].theme==='hive'?'sting':'violet';
+  const theme=e.theme??stages[g.stage].theme;
+  const key=theme==='palace'?'drop':theme==='storm'?'blade':
+    theme==='dragon' || theme==='rex'?'flame':theme==='hive'?'sting':
+    theme==='penguin'?'snowball':theme==='bear' || theme==='wolf'?'icicle':'violet';
   if(e.boss && g.tier>=4 && e.age>=e.summonAt){
     e.summonAt=e.age+combatLimits.summon;
     summonGuard(g,e);

@@ -52,16 +52,25 @@ function arsenal(){
 
 const themeCache=[];
 // 按需載入關卡，僅保留最近兩組大型素材。
-function ensureTheme(theme){
-  if(themeCache.includes(theme)) return;
-  if(themeCache.length>=2){
-    const old=themeCache.shift();
-    for(const suffix of ['','boss','drone']) delete sprites[old+suffix];
+function ensureTheme(stage){
+  for(const entry of themeCache) if(entry.stage===stage) return;
+  const files=new Map([[stage.theme,stage.theme]]);
+  for(const theme of stage.minions??[stage.theme]) files.set(theme+'drone',theme+'-drone');
+  for(const group of stage.bossGroups??[[stage.id]]){
+    for(const id of group){
+      const theme=stage.bossGroups?bossTypes.get(id).theme:stage.theme;
+      files.set(theme+'boss',theme+'-boss');
+      files.set(theme+'drone',theme+'-drone');
+    }
   }
-  themeCache.push(theme);
-  loadModel(theme,theme);
-  loadModel(theme+'boss',theme+'-boss');
-  loadModel(theme+'drone',theme+'-drone');
+  themeCache.push({stage,files});
+  if(themeCache.length>2){
+    const old=themeCache.shift();
+    for(const key of old.files.keys()){
+      if(!files.has(key) && !themeCache[0].files.has(key)) delete sprites[key];
+    }
+  }
+  for(const [key,file] of files) if(!sprites[key]) loadModel(key,file);
 }
 
 // 建立機庫機體與共用特效。
@@ -93,6 +102,7 @@ function buildArt(){
   for (const [key,shot] of Object.entries(rules.shots)) {
     sprite(key,shot.color,'<circle r="50" fill="url(#glow)"/><circle r="23" stroke="white" stroke-width="4"/><circle r="12" fill="white"/>');
   }
+  polarSprites();
   sprite('flame','#ff4800',`<circle r="50" fill="url(#glow)"/>
     <path fill="#ff6400" d="M0 -46 Q1 -22 16 -9 L18 -24 Q44 27 0 27 Q-34 24 -18 -18 L-9 -7Z"/>
     <path fill="#ffe771" d="M0 -22Q28 19 0 23Q-26 17 0 -22"/><circle cy="9" r="10" fill="white"/>`);
@@ -239,12 +249,13 @@ function blossomWind(time){
 
 // 依關卡繪製遠景與專屬天氣。
 function space(time,stage){
-  ensureTheme(stages[stage].theme);
+  ensureTheme(stages[stage]);
   ctx.fillStyle='#050b17';
   ctx.fillRect(0,0,480,750);
   draw(stages[stage].theme,240,375+20*Math.sin(time*.13),532,798);
   ctx.fillStyle=mode==='menu'?'#03091970':'#02061240';
   ctx.fillRect(0,0,480,750);
+  if(stages[stage].theme==='polar') return snowfall(time);
   if(stages[stage].theme==='dragon' || stages[stage].theme==='rex') return lavaEdges(time);
   if(stages[stage].theme==='storm') return weather(time,false);
   if(stages[stage].theme==='palace') return weather(time,true);
@@ -484,7 +495,7 @@ function caveStorm(g){
 
 // 洞穴火球和血滴沿飛行方向拉出尾焰。
 function enemyShot(b){
-  if(b.key==='blade' || b.key==='drop' || b.key==='sting'){
+  if(b.key==='icicle' || b.key==='blade' || b.key==='drop' || b.key==='sting'){
     ctx.save();
     ctx.translate(b.x,b.y);
     ctx.rotate(Math.atan2(-b.dx,b.dy));
@@ -549,7 +560,7 @@ function victoryBurst(finish,p){
 
 // 過場只繪製最後一幀的物件，不再進行傷害與碰撞判定。
 function drawVictory(g,p){
-  ensureTheme(stages[g.stage].theme);
+  ensureTheme(stages[g.stage]);
   ctx.save();
   if(reducedMotion.matches){
     ctx.globalAlpha=1-p;
@@ -559,8 +570,8 @@ function drawVictory(g,p){
   }
   const fade=Math.max(0,1-p*3);
   ctx.globalAlpha=fade;
-  model(stages[g.stage].theme+'boss',g.finish.x,g.finish.y,288);
-  for(const enemy of g.enemies) model(stages[g.stage].theme+'drone',enemy.x,enemy.y,enemy.r*2.8);
+  model((g.finish.theme??stages[g.stage].theme)+'boss',g.finish.x,g.finish.y,288*(g.finish.scale??1));
+  for(const enemy of g.enemies) model((enemy.theme??stages[g.stage].theme)+'drone',enemy.x,enemy.y,enemy.r*2.8);
   for(const b of g.bullets){
     const size=b.r*4*fade;
     if(size>0) draw(b.key,b.x+b.dx*p*.25,b.y+b.dy*p*.25,size);
@@ -595,7 +606,7 @@ function drawVictory(g,p){
 
 // 足下投影與步伐讓恐龍貼近地面。蓄力時標出實際火線，減少動態時仍保留預警。
 function drawDinosaur(g,e,key){
-  const w=e.boss?262:e.r*2.55;
+  const w=e.boss?262*e.scale:e.r*2.55;
   const stride=reducedMotion.matches || e.jet?0:Math.sin(e.age*(e.boss?7:14)+e.phase);
   ctx.save();
   ctx.fillStyle='#09041299';
@@ -604,7 +615,7 @@ function drawDinosaur(g,e,key){
   ctx.fill();
   model(key,e.x,e.y-3*Math.abs(stride),w);
   if(e.jet){
-    const y=e.y+mouthOffset(g,e);
+    const y=e.y+mouthOffset(g,e)*e.scale;
     const charging=e.jet===rules.rex.volley;
     const size=charging?28+66*(1-e.fire/rules.rex.charge):98;
     draw('emberGlow',e.x,y,size,size);
@@ -627,8 +638,7 @@ function drawDinosaur(g,e,key){
 
 // 顯示戰場物件和即時狀態。
 function render(g) {
-  ensureTheme(stages[g.stage].theme);
-  const dragon=stages[g.stage].theme==='dragon';
+  ensureTheme(stages[g.stage]);
   const cave=stages[g.stage].theme==='cave';
   if(cave) caveStorm(g);
   for(const e of g.enemies){
@@ -642,29 +652,32 @@ function render(g) {
       ctx.stroke();
       ctx.restore();
     }
-    const key=stages[g.stage].theme+(e.boss?"boss":"drone");
-    if(stages[g.stage].theme==='rex'){
+    const theme=e.theme??stages[g.stage].theme;
+    const key=theme+(e.boss?"boss":"drone");
+    if(theme==='penguin' || theme==='wolf' || theme==='bear'){
+      polarModel(g,e,key);
+    }else if(theme==='rex'){
       drawDinosaur(g,e,key);
-    }else if(stages[g.stage].theme==='hive'){
-      const width=e.boss?288:e.r*3.5;
+    }else if(theme==='hive'){
+      const width=e.boss?288*e.scale:e.r*3.5;
       const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?15:26));
       draw(key,e.x,e.y,width*(1+.05*beat),width*.53);
-    }else if(stages[g.stage].theme==='storm' || stages[g.stage].theme==='palace'){
-      const width=e.boss?288:e.r*3.6;
+    }else if(theme==='storm' || theme==='palace'){
+      const width=e.boss?288*e.scale:e.r*3.6;
       const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?3:9));
       draw(key,e.x,e.y,width*(1+beat*.05),width*.5);
-    }else if(dragon){
-      const width=e.boss?288:e.r*3.9;
+    }else if(theme==='dragon'){
+      const width=e.boss?288*e.scale:e.r*3.9;
       const beat=reducedMotion.matches?0:Math.sin(e.age*(e.boss?4:10));
       draw(key,e.x,e.y,width*(1+.045*beat),width*(e.boss?.48:.43));
       if(e.breath){
         const charge=e.breath===rules.dragon.breathCount?1-e.fire/rules.dragon.charge:1;
         const size=18+charge*43;
-        draw('emberGlow',e.x,e.y+mouthOffset(g,e),size,size);
+        draw('emberGlow',e.x,e.y+mouthOffset(g,e)*e.scale,size,size);
       }
-    }else if(cave){
+    }else if(theme==='cave'){
       const beat=Math.sin(e.age*(e.boss?4:12));
-      const width=e.boss?288:e.r*3.7;
+      const width=e.boss?288*e.scale:e.r*3.7;
       ctx.save();
       if(e.drainUntil>g.time){
         ctx.shadowColor='#ff1245';
@@ -673,9 +686,9 @@ function render(g) {
       draw(key,e.x,e.y,width*(1+.055*beat),width*(e.boss?.50:.38));
       ctx.restore();
     }else{
-      model(key,e.x,e.y,e.boss?288:e.r*2.8);
+      model(key,e.x,e.y,e.boss?288*e.scale:e.r*2.8);
     }
-    if(e.boss) bar(100,96,280,e.hp/e.max,'#ff629e');
+    if(e.boss) bossBar(e);
   }
   for(const b of g.lasers) projectile(b,g.level);
   for(const item of g.drops) drawPickup(item,g.time);
@@ -699,6 +712,7 @@ function render(g) {
   bar(240,78,220,g.level===rules.maxLevel?1:g.kills%rules.killsPerLevel/rules.killsPerLevel,'#50dfff');
   if(g.fast>0) ctx.fillText(t('fast')+' '+Math.ceil(g.fast),20,110);
   ctx.fillRect(g.x-3,g.y-3,6,6);
+  if(g.waitUntil) incomingWarning(g);
 }
 
 
