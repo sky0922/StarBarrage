@@ -11,7 +11,19 @@ const stages=[
   {id:'hive',theme:'hive',names:['百花蜂谷','Blossom Hive'],hp:6100,count:6,delay:.94,spin:.18},
   {id:'rex',theme:'rex',names:['熔岩裂谷','Magma Rift'],hp:6600,count:11,delay:1.12,spin:.09},
   {id:'polar',theme:'polar',names:['極光冰原','Aurora Frostlands'],
-    minions:['penguin','wolf','bear'],bossGroups:[['penguin'],['wolf'],['bear']]}
+    minions:['penguin','wolf','bear'],bossGroups:[['penguin'],['wolf'],['bear']]},
+  {id:'phoenix',theme:'phoenix',names:['赤焰神島','Ember Isle'],hp:7200,count:15,delay:1.04,spin:.22},
+  {id:'snowman',theme:'snowman',names:['冰封雪境','Snowbound Vale'],hp:7800,count:13,delay:1.03,spin:.21},
+  {id:'cobra',theme:'cobra',names:['幽影沼澤','Shadow Marsh'],hp:8300,count:12,delay:1.14,spin:.19},
+  {id:'scorpion',theme:'scorpion',names:['黃金沙海','Golden Dunes'],hp:8800,count:7,delay:1.22,spin:.24},
+  {id:'bloom',theme:'bloom',names:['風語花原','Whispering Meadow'],hp:9200,count:5,delay:.91,spin:.25},
+  {id:'frostCrown',theme:'snowman',names:['冰晶王國','Crystal Kingdom'],minions:['penguin'],bossGroups:[['penguin']],soloHp:9600},
+  {id:'moonrise',theme:'polar',names:['銀月雪原','Silvermoon Tundra'],minions:['wolf'],bossGroups:[['wolf']],soloHp:10100},
+  {id:'glacier',theme:'snowman',names:['永凍冰川','Eternal Glacier'],minions:['bear'],bossGroups:[['bear']],soloHp:10700},
+  {id:'fox',theme:'fox',names:['霜月孤島','Frostmoon Isle'],hp:11400,count:9,delay:1.08,spin:.18},
+  {id:'finale',theme:'phoenix',names:['烈焰終焉','Inferno Finale'],
+    minions:['phoenix','dragon','rex','cave'],bossGroups:[['phoenix'],['dragon'],['rex','cave']],
+    supplies:[['heal'],['heal','shield']]}
 ];
 
 // 一般關卡的頭目可由關卡 ID 借用。特殊頭目單獨設定，不依賴背景或關卡順序。

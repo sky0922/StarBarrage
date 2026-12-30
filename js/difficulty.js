@@ -61,9 +61,9 @@ function extraAttacks(g,e){
   if(g.tier<2 || e.y<60 || e.y>610) return;
   const angle=Math.atan2(g.x-e.x,g.y-e.y);
   const theme=e.theme??stages[g.stage].theme;
-  const key=theme==='palace'?'drop':theme==='storm'?'blade':
+  const key=islandShots[theme]??(theme==='palace'?'drop':theme==='storm'?'blade':
     theme==='dragon' || theme==='rex'?'flame':theme==='hive'?'sting':
-    theme==='penguin'?'snowball':theme==='bear' || theme==='wolf'?'icicle':'violet';
+    theme==='penguin'?'snowball':theme==='bear' || theme==='wolf'?'icicle':'violet');
   if(e.boss && g.tier>=4 && e.age>=e.summonAt){
     e.summonAt=e.age+combatLimits.summon;
     summonGuard(g,e);
@@ -90,9 +90,13 @@ function extraAttacks(g,e){
 
 // 每發特殊彈只分裂一次，子彈不再繼承特殊標記。
 function varyShots(g){
-  if(g.tier<3) return;
   for(let i=g.bullets.length-1;i>=0;i--){
     const b=g.bullets[i];
+    if(b.fragment && b.age>=1.35){
+      g.bullets.splice(i,1);
+      shatter(g,b);
+      continue;
+    }
     if(b.surge){
       const factor=b.age<.35?.56:b.age<.72?.42:1.25;
       b.dx=b.baseX*factor;
@@ -104,7 +108,7 @@ function varyShots(g){
     const v=Math.hypot(b.dx,b.dy);
     for(const delta of [-.32,.32]){
       if(g.bullets.length>=combatLimits.bullets) break;
-      g.bullets.push({...b,dx:v*Math.sin(a+delta),dy:v*Math.cos(a+delta),surge:false});
+      g.bullets.push({...b,fragment:null,dx:v*Math.sin(a+delta),dy:v*Math.cos(a+delta),surge:false});
     }
   }
 }

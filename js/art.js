@@ -80,7 +80,10 @@ function buildArt(){
     <path d="M0 -9 Q-9 12 8 23 Q22 39 0 46 Q-23 40 0 -9" fill="#ffdc66"/>`);
   for(const [id,ship] of Object.entries(fleet)){
     loadModel(id,ship.theme+'-ship');
-    for(let rank=1;rank<=5;rank++) upgrades(ship,rank);
+    for(let rank=1;rank<=5;rank++){
+      if(ship.art) cuteTrim(ship,rank);
+      else upgrades(ship,rank);
+    }
   }
   arsenal();
   sprite('dome','#84faff',`<defs>
@@ -100,9 +103,11 @@ function buildArt(){
   <circle r="46" fill="url(#cells)" mask="url(#edge)"/>
   <path d="M-39 -15Q-28 -44 6 -41Q-24 -35 -39 -15M40 12Q33 37 7 41Q30 34 40 12" fill="white" opacity=".75"/>`);
   for (const [key,shot] of Object.entries(rules.shots)) {
+    if(islandSpriteKeys.has(key)) continue;
     sprite(key,shot.color,'<circle r="50" fill="url(#glow)"/><circle r="23" stroke="white" stroke-width="4"/><circle r="12" fill="white"/>');
   }
   polarSprites();
+  chapterSprites();
   sprite('flame','#ff4800',`<circle r="50" fill="url(#glow)"/>
     <path fill="#ff6400" d="M0 -46 Q1 -22 16 -9 L18 -24 Q44 27 0 27 Q-34 24 -18 -18 L-9 -7Z"/>
     <path fill="#ffe771" d="M0 -22Q28 19 0 23Q-26 17 0 -22"/><circle cy="9" r="10" fill="white"/>`);
@@ -255,7 +260,14 @@ function space(time,stage){
   draw(stages[stage].theme,240,375+20*Math.sin(time*.13),532,798);
   ctx.fillStyle=mode==='menu'?'#03091970':'#02061240';
   ctx.fillRect(0,0,480,750);
-  if(stages[stage].theme==='polar') return snowfall(time);
+  const theme=stages[stage].theme;
+  if(theme==='polar' || theme==='snowman' || theme==='fox') return snowfall(time);
+  if(theme==='phoenix') return lavaEdges(time);
+  if(theme==='cobra' || theme==='scorpion' || theme==='bloom'){
+    islandWeather(theme,time);
+    if(theme==='bloom') blossomWind(time);
+    return;
+  }
   if(stages[stage].theme==='dragon' || stages[stage].theme==='rex') return lavaEdges(time);
   if(stages[stage].theme==='storm') return weather(time,false);
   if(stages[stage].theme==='palace') return weather(time,true);
@@ -299,8 +311,11 @@ function airframe(g,x,y){
     const offset=g.ship.weapon==='dart'?7:11;
     for(const side of [-1,1]) draw('exhaust',x+offset*side,y+(offset===7?44:27),12,flame);
   }
-  model(g.id,x,y,w);
-  draw(g.ship.weapon+g.rank,x,y,w);
+  const size=g.gulpUntil?1+Math.min(.28,g.eaten*.012):1;
+  if(g.ship.art && g.rank===5) draw('frostAura',x,y+19,w*1.3,62);
+  model(g.id,x,y,w*size);
+  if(g.ship.art) cuteFace(g,x,y,w*size);
+  draw((g.ship.art??g.ship.weapon)+g.rank,x,y,w*size);
 }
 
 // 武器沿行進方向旋轉，升級時放大刃面。
@@ -308,7 +323,19 @@ function projectile(b,level){
   ctx.save();
   ctx.translate(b.x,b.y);
   ctx.rotate(Math.atan2(b.dx,-b.dy));
+  if(b.soul){
+    draw('soulTrail',0,43,56,110);
+    draw('soulHead',0,0,60);
+    ctx.restore();
+    return;
+  }
   const scale=.84+.045*level;
+  if(b.key==='candy' || b.key==='candyStar' || b.key==='magic' || b.key==='rainbow'){
+    const size=23*scale;
+    draw(b.key,0,0,size);
+    ctx.restore();
+    return;
+  }
   const width=b.key==='dart'?16:b.key==='crescent'?33:25;
   draw(b.key,0,7,width*scale,(b.key==='dart'?72:48)*scale);
   ctx.restore();
@@ -495,7 +522,7 @@ function caveStorm(g){
 
 // 洞穴火球和血滴沿飛行方向拉出尾焰。
 function enemyShot(b){
-  if(b.key==='icicle' || b.key==='blade' || b.key==='drop' || b.key==='sting'){
+  if(b.key==='feather' || b.key==='thorn' || b.key==='icicle' || b.key==='blade' || b.key==='drop' || b.key==='sting'){
     ctx.save();
     ctx.translate(b.x,b.y);
     ctx.rotate(Math.atan2(-b.dx,b.dy));
@@ -577,19 +604,7 @@ function drawVictory(g,p){
     if(size>0) draw(b.key,b.x+b.dx*p*.25,b.y+b.dy*p*.25,size);
   }
   for(const item of g.drops) drawPickup(item,g.time);
-  if(g.id==='swift' && g.rank===5 && g.overdrive>0){
-    ctx.save();
-    ctx.shadowColor=g.ship.color;
-    ctx.shadowBlur=20;
-    for(const offset of [-27,27]){
-      ctx.fillStyle=g.ship.color;
-      ctx.fillRect(g.x+offset-5,0,10,g.y);
-      ctx.fillStyle='white';
-      ctx.fillRect(g.x+offset-2,0,4,g.y);
-    }
-    ctx.restore();
-  }
-  for(const b of g.lasers) projectile(b,g.level);
+  drawWeapons(g);
   ctx.globalAlpha=1;
   victoryBurst(g.finish,p);
   const align=Math.min(1,p/.55);
@@ -654,7 +669,9 @@ function render(g) {
     }
     const theme=e.theme??stages[g.stage].theme;
     const key=theme+(e.boss?"boss":"drone");
-    if(theme==='penguin' || theme==='wolf' || theme==='bear'){
+    if(islandShots[theme]){
+      islandModel(g,e,key);
+    }else if(theme==='penguin' || theme==='wolf' || theme==='bear'){
       polarModel(g,e,key);
     }else if(theme==='rex'){
       drawDinosaur(g,e,key);
@@ -690,7 +707,7 @@ function render(g) {
     }
     if(e.boss) bossBar(e);
   }
-  for(const b of g.lasers) projectile(b,g.level);
+  drawWeapons(g);
   for(const item of g.drops) drawPickup(item,g.time);
   for(const p of g.sparks){
     ctx.fillStyle=p.color;
@@ -718,3 +735,21 @@ function render(g) {
 
 
 
+
+// 戰鬥和勝利淡出共用技能與武器圖層。
+function drawWeapons(g){
+  if(g.ship.art) companionEffects(g);
+  if(g.id==='swift' && g.rank===5 && g.overdrive>0){
+    ctx.save();
+    ctx.shadowColor=g.ship.color;
+    ctx.shadowBlur=20;
+    for(const offset of [-27,27]){
+      ctx.fillStyle=g.ship.color;
+      ctx.fillRect(g.x+offset-5,0,10,g.y);
+      ctx.fillStyle='white';
+      ctx.fillRect(g.x+offset-2,0,4,g.y);
+    }
+    ctx.restore();
+  }
+  for(const b of g.lasers) projectile(b,g.level);
+}

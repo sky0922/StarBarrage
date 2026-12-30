@@ -62,7 +62,9 @@ function polarModel(g,e,key){
 function bossBar(e){
   const w=e.size>1?448/e.size-8:280;
   const x=e.size>1?20+e.slot*448/e.size:100;
-  bar(x,96,w,e.hp/e.max,'#ff629e');
+  const filling=e.egg && !reducedMotion.matches;
+  const ratio=filling?rules.rebirth.hp*hatchProgress(e):e.hp/e.max;
+  bar(x,96,w,ratio,filling?'#ffbd4a':'#ff629e');
   if(!words[e.theme]) return;
   ctx.save();
   ctx.textAlign='center';
@@ -84,6 +86,7 @@ function incomingWarning(g){
   ctx.fillRect(0,347,480,2);
   ctx.textAlign='center';
   ctx.font='bold 21px system-ui';
-  ctx.fillText('⚠  '+t('incoming'),240,324);
+  const group=stages[g.stage].bossGroups?.[g.group];
+  ctx.fillText('⚠  '+t(group?.length>1?'doubleBoss':'incoming'),240,324);
   ctx.restore();
 }

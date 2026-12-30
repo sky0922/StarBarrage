@@ -6,6 +6,13 @@ const rules = {
   awardSeconds:5,
   // 時間單位為秒，機庫降低更新頻率，戰鬥長時間無輸入則暫停。
   power: {menuFps:30, idleFps:15, slowAfter:30, sleepAfter:60},
+  companions:{
+    helpers:[2,2,2,4,6],helperTime:[6,8,8,8,8],interval:.36,power:1.4,
+    slow:.6,slowTime:5,freeze:[0,0,0,1,2],repair:[0,.1,.4,.4,.4],
+    radius:[105,157.5,157.5,157.5,Infinity],duration:[4,4,4,6,6],
+    healLimit:30,cap:.08,execute:.1,breathWidth:88,releaseTime:.52
+  },
+  rebirth:{time:1.65,hp:.3,hatch:.68},
   encounter:{rest:3,warning:1.6,stagger:1.45,groupDelay:1.38},
   polar:{snow:55,storm:96,tracking:.55,slam:.62,burstGap:.21},
   rex: {charge:.9, volley:6, gap:.105, spread:.19, recovery:1.35},
@@ -25,6 +32,10 @@ const rules = {
   bossArmor: .35, waves: 9, interval: 3.4, killCoins: 4, victoryCoins: 50,
   killsPerLevel: 4, maxLevel: 6, invulnerability: .85,
   shots: {
+    feather:{damage:14,radius:7,speed:160,color:'#ff5931'},
+    rock:{damage:21,radius:12,speed:113,color:'#ffa441'},
+    grit:{damage:12,radius:6,speed:171,color:'#ffae53'},
+    thorn:{damage:15,radius:7,speed:152,color:'#fa237d'},
     snowball:{damage:11,radius:7,speed:129,color:'#409bff'},
     icicle:{damage:14,radius:6,speed:174,color:'#31cfff'},
     hail:{damage:19,radius:11,speed:108,color:'#9c78ff'},
@@ -50,5 +61,11 @@ const rules = {
 const fleet = {
   swift: {color:'#12dcff', hp:100, speed:300, delay:.15, damage:6, skill:'overdrive', cooldown:14, theme:'orbit', weapon:'dart', width:76},
   titan: {color:'#6dffbf', hp:150, speed:235, delay:.22, damage:8, skill:'barrier', cooldown:16, theme:'temple', weapon:'crescent', width:88},
-  prism: {color:'#81ffff', hp:120, speed:270, delay:.18, damage:7, skill:'pulse', cooldown:15, theme:'ring', weapon:'lance', width:86}
+  prism: {color:'#81ffff', hp:120, speed:270, delay:.18, damage:7, skill:'pulse', cooldown:15, theme:'ring', weapon:'lance', width:86},
+  bunny:{color:'#ff87c2',hp:110,speed:285,delay:.17,damage:6,skill:'squad',cooldown:20,theme:'bunny',weapon:'dart',art:'candy',width:86},
+  kitty:{color:'#c59bff',hp:105,speed:293,delay:.17,damage:7,skill:'clock',cooldown:25,theme:'kitty',weapon:'lance',art:'magic',width:86},
+  pudding:{color:'#86ffd3',hp:135,speed:260,delay:.19,damage:8,skill:'gulp',cooldown:30,theme:'pudding',weapon:'crescent',art:'rainbow',width:90}
 };
+
+// 每頁三架，順序也決定機庫與商店的顯示順序。
+const hangars=[['swift','titan','prism'],['bunny','kitty','pudding']];

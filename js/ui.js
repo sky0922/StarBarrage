@@ -31,6 +31,36 @@ let stage=0;
 let remainingStages=null;
 let shopOpen=false;
 let preview=null;
+
+// 以戰機識別碼決定機庫分頁，商店共用相同選擇。
+function showSquads(){
+  const id=preview??profile.id;
+  const tabs=el('squads');
+  tabs.setAttribute('aria-label',t('choose'));
+  tabs.replaceChildren();
+  for(const [index,ids] of hangars.entries()){
+    const tab=document.createElement('button');
+    const selected=ids.includes(id);
+    tab.textContent=t('squads')[index];
+    tab.classList.toggle('selected',selected);
+    tab.setAttribute('aria-pressed',String(selected));
+    // 未解鎖的分頁先預覽，不會扣款或覆寫已選機體。
+    tab.onclick=function(){
+      if(selected) return;
+      preview=ids[0];
+      for(const candidate of ids){
+        if(!profile.ranks[candidate]) continue;
+        profile.id=candidate;
+        preview=null;
+        save();
+        break;
+      }
+      menu();
+    };
+    tabs.append(tab);
+    if(selected) for(const candidate of ids) el('ships').append(shipCard(candidate));
+  }
+}
 let game=null;
 let mode='menu';
 let pointer=null;
@@ -76,8 +106,9 @@ function shipCard(id){
   const ship=fleet[id];
   const hp=shipStats(id,n).hp;
   button.classList.toggle('selected',(preview??profile.id)===id);
+  button.classList.toggle('cute',!!ship.art);
   button.style.setProperty('--tint',ship.color+'88');
-  button.innerHTML=`<span class="model"><img draggable="false" src="${sprites[id].src}"><img draggable="false" src="${sprites[ship.weapon+Math.max(1,n)].src}"></span>${t(id)}
+  button.innerHTML=`<span class="model"><img draggable="false" src="${sprites[id].src}"><img draggable="false" src="${sprites[(ship.art??ship.weapon)+Math.max(1,n)].src}"></span>${t(id)}
     <b>${n?'★'.repeat(n)+'☆'.repeat(5-n):t('locked')}</b>
     <small>HP ${hp} · ${t(ship.skill)}<br>${t(id+'Info')}</small>`;
   // 切換選用戰機並同步儲存。
@@ -210,9 +241,8 @@ function menu(){
   el('shop').textContent=t(shopOpen?'back':'shop');
   el('language').textContent=profile.lang?'中文':'EN';
   el('title').textContent=t(shopOpen?'shop':'title');
-  el('choose').textContent=t('choose');
   el('ships').replaceChildren();
-  for(const id in fleet) el('ships').append(shipCard(id));
+  showSquads();
   el('routes').hidden=shopOpen;
   showRoutes();
   showCampaign();
@@ -221,6 +251,10 @@ function menu(){
   const action=el('action');
   action.disabled=shopOpen?(!cost || cost>profile.coins):stage>=profile.open;
   action.textContent=stage>=profile.open?t('clearFirst').replace('{n}',stage):'▶　'+t('launch');
+  if(preview && !shopOpen){
+    action.disabled=false;
+    action.textContent=t('shop')+' · '+t(preview);
+  }
   if(shopOpen){
     action.textContent=cost?t(rank?'upgrade':'unlock')+'　':t('max');
     if(cost) action.append(coinLabel(cost));
@@ -376,14 +410,16 @@ el('language').onclick=function(){
 };
 // 在商店與機庫之間切換。
 el('shop').onclick=function(){
-  preview=null;
   shopOpen=!shopOpen;
   menu();
 };
 // 依目前畫面執行升級或出擊。
 el('action').onclick=function(){
   if(shopOpen) upgrade();
-  else play();
+  else if(preview){
+    shopOpen=true;
+    menu();
+  }else play();
 };
 // 點擊技能時不干擾移動指標。
 el('skill').onpointerdown=function(){

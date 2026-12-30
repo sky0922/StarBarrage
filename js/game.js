@@ -4,6 +4,7 @@ function createGame(id,rank,stage,tier=0) {
   const diff=difficulties[tier];
   const hp=ship.hp;
   return {
+    hitUntil:0,squadUntil:0,helperFire:0,freezeUntil:0,slowUntil:0,gulpUntil:0,energy:0,eaten:0,
     group:0,bossesLeft:1,waitUntil:0,tier,diff,enemySpeed:diff.speed,bossDamage:diff.bossDamage,coinRate:diff.coins,
     overdrive:0,echo:0,stormUntil:0,crystalAt:0,revived:false,
     id,ship,rank,stage,scaling:Math.min(stage,rules.scalingCap),hp,max:hp,x:240,y:584,
@@ -23,6 +24,7 @@ function raiseShield(g,seconds){
 
 // 依機體設定查找專屬技能。
 const abilities = {
+  squad:summonBunnies,clock:castClock,gulp:startFeast,
   // 延長速射時間。
   overdrive(g){ g.overdrive=g.rank>=2?7:6; g.fast+=g.overdrive; },
   // 啟動防護罩。
@@ -225,6 +227,7 @@ function attack(g,e){
   const theme=e.theme??stages[g.stage].theme;
   const cave=theme==='cave';
   const aim=Math.atan2(g.x-e.x,g.y-e.y-mouthOffset(g,e)*(e.scale??1));
+  if(islandShots[theme]) return islandAttack(g,e,aim);
   if(theme==='penguin' || theme==='wolf' || theme==='bear') return polarAttack(g,e,aim);
   if(theme==='rex') return rexAttack(g,e,aim);
   if(theme==='dragon') return breatheFire(g,e,aim);
@@ -271,7 +274,7 @@ function volley(g){
     const mount=offset*2/Math.max(1,n-1);
     const spread=g.ship.weapon==='dart'?19:34;
     g.lasers.push({x:g.x+mount*g.ship.width*.26,y:g.y-20,dx:offset*spread,dy:-590,
-      key:g.ship.weapon,damage,hits:pierce?new Set():null});
+      key:g.ship.art==='candy' && (i+g.volleys)%2?'candyStar':g.ship.art??g.ship.weapon,damage,hits:pierce?new Set():null});
   }
   g.fire=g.ship.delay*(g.fast>0?.48:1);
 }
@@ -326,6 +329,7 @@ function advance(list,dt){
     const obj=list[i];
     obj.x+=obj.dx*dt;
     if(obj.rate) obj.age+=dt*obj.rate;
+    if(obj.weave!==undefined) obj.x+=Math.cos(obj.age*5+obj.weave)*dt*obj.rate*86;
     if(obj.key==='tornado' || obj.key==='pearl'){
       const tornado=obj.key==='tornado';
       const travel=dt*obj.rate;
@@ -339,7 +343,8 @@ function advance(list,dt){
 
 // 受擊後提供短暫保護。
 function hurt(g,damage){
-  if(g.safe>0) return;
+  if(g.safe>0 || (g.gulpUntil && g.rank>=4)) return;
+  g.hitUntil=g.time+.28;
   g.hp=Math.max(0,g.hp-damage);
   if(!g.hp && g.id==='titan' && g.rank===5 && !g.revived){
     g.revived=true;
@@ -371,28 +376,39 @@ function impact(g,b){
 function enemiesStep(g,dt){
   for(let i=g.enemies.length-1;i>=0;i--){
     const e=g.enemies[i];
+    if(e.egg>0){
+      e.egg=Math.max(0,e.egg-dt);
+      e.hp=e.egg?0:Math.ceil(e.max*rules.rebirth.hp);
+      if(!e.egg) burst(g,e,'#ff9529');
+      continue;
+    }
+    if(e.bite) e.bite=Math.max(0,e.bite-dt);
     e.age+=dt;
     if(e.boss){
-      moveBoss(e,dt);
-    }else{
+      if(dt>0) moveBoss(e,dt);
+    }else if(dt>0){
       e.y+=(64+g.scaling*5)*(e.theme==='wolf'?1.36:1)*dt;
       e.x=e.base+33*Math.sin(e.age*1.7+e.phase);
     }
     for(let j=g.lasers.length-1;j>=0 && e.hp>0;j--){
       const b=g.lasers[j];
+      if(b.soul && b.soul!==e) continue;
       if(!b.hits?.has(e) && hitsEnemy(e,b,5)){
         impact(g,b);
-        e.hp-=b.damage*(e.boss?1-rules.bossArmor:1);
+        if(b.soul) dragonHit(g,e,b.energy);
+        else e.hp-=b.damage*(e.boss?1-rules.bossArmor:1);
         if(b.hits) b.hits.add(e);
         else g.lasers.splice(j,1);
       }
     }
     if(e.hp<=0 || e.y>790){
+      if(e.hp<=0 && rebirth(g,e)) continue;
       if(e.hp<=0) destroy(g,e);
       g.enemies.splice(i,1);
       continue;
     }
     if(hitsEnemy(e,g,4)) hurt(g,Math.round(20*(e.boss?g.bossDamage:g.diff.damage)));
+    if(g.freezeUntil>g.time) continue;
     extraAttacks(g,e);
     e.fire-=dt;
     if(e.fire<=0 && e.y<670 && e.y>30) enemyVolley(g,e);
@@ -411,13 +427,32 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
   }
   g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt+dragX));
   g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt+dragY));
-  if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
-  if(g.waitUntil && g.time>=g.waitUntil) startBossGroup(g);
-  if(stages[g.stage].bossGroups) steerIce(g,dt);
+  const frozen=g.time<g.freezeUntil;
+  const shotDt=frozen?0:g.time<g.slowUntil?dt*rules.companions.slow:dt;
+  if(frozen){
+    g.next+=dt;
+    if(g.waitUntil) g.waitUntil+=dt;
+  }else{
+    if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
+    if(g.waitUntil && g.time>=g.waitUntil) startBossGroup(g);
+    else if(g.waitUntil && g.waitUntil-g.time<=rules.encounter.warning && !g.warned){
+      g.warned=true;
+      if(stages[g.stage].bossGroups[g.group].length>1) g.cues.add('expire');
+    }
+    if(stages[g.stage].bossGroups) steerIce(g,shotDt);
+  }
+  if(g.ship.skill==='squad') fireAllies(g);
+  if(g.ship.skill==='gulp'){
+    if(g.gulpUntil && g.time>=g.gulpUntil) releaseFeast(g);
+    if(g.rank===5) guideSouls(g);
+  }
   if(!g.fire) volley(g);
   starEffects(g,dt);
-  for(const list of [g.lasers,g.bullets,g.drops,g.sparks]) advance(list,dt);
-  varyShots(g);
+  for(const list of [g.lasers,g.drops,g.sparks]) advance(list,dt);
+  if(!frozen){
+    advance(g.bullets,shotDt);
+    varyShots(g);
+  }
   for(let i=g.drops.length-1;i>=0;i--){
     const item=g.drops[i];
     item.x=Math.max(26,Math.min(454,item.base+rules.pickup.drift*Math.sin(item.y/40)));
@@ -431,7 +466,8 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
   if(g.shieldStart!==null && previousSafe>rules.shieldFx.warning && g.safe<=rules.shieldFx.warning){
     g.cues.add('expire');
   }
-  enemiesStep(g,dt);
+  enemiesStep(g,frozen?0:dt);
+  if(g.gulpUntil) absorb(g);
   if(g.waitUntil){
     g.bullets.length=0;
     g.enemies.length=0;

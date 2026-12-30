@@ -4,6 +4,8 @@ function startBossGroup(g){
   const group=stage.bossGroups?.[g.group]??[stage.id];
   g.waitUntil=0;
   g.bossArrival=g.time;
+  g.warned=false;
+  if(group.length>1) g.cues.add('nova');
   g.bossesLeft=group.length;
   const size=group.length;
   const scale=size===1?1:1.35/size;
@@ -11,7 +13,7 @@ function startBossGroup(g){
     const spec=stage.bossGroups?bossTypes.get(id):stage;
     const base=480*(slot+.5)/size;
     const e=tuneEnemy(g,{boss:true,key:'boss',spec,theme:spec.theme,slot,size,scale,
-      x:base,base,y:-40,hp:spec.hp,r:61*scale,age:0,fire:1.8,round:0,phase:g.wave});
+      x:base,base,y:-40,hp:stage.soloHp??spec.hp,r:61*scale,age:0,fire:1.8,round:0,phase:g.wave});
     const stagger=slot*rules.encounter.stagger;
     e.fire+=stagger;
     e.summonAt+=stagger;
@@ -32,7 +34,11 @@ function defeatBoss(g,e){
     g.waitUntil=g.time+rules.encounter.rest;
     // 在下一組出場前抵達戰機附近，仍須移動接取。
     const speed=Math.max(rules.pickup.speed,(g.y-e.y)/(rules.encounter.rest*.84));
-    g.drops.push({base:e.x,x:e.x,y:e.y,dx:0,dy:speed,key:'heal'});
+    const supplies=stages[g.stage].supplies?.[g.group-1]??['heal'];
+    for(const [i,key] of supplies.entries()){
+      const x=e.x+(i-(supplies.length-1)/2)*60;
+      g.drops.push({base:x,x,y:e.y,dx:0,dy:speed,key});
+    }
     return;
   }
   g.finish={x:e.x,y:e.y,elapsed:0,theme:e.theme,scale:e.scale};
