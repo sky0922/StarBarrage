@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="168" viewBox="0 0 1200 168">
+ <defs>
+  <linearGradient id="gold">
+   <stop stop-color="#92411a"/><stop offset=".18" stop-color="#ffbf42"/><stop offset=".36" stop-color="#fffad4"/>
+   <stop offset=".55" stop-color="#ffd45b"/><stop offset=".78" stop-color="#bf5918"/><stop offset="1" stop-color="#fff196"/>
+  </linearGradient>
+  <linearGradient id="silver">
+   <stop stop-color="#305090"/><stop offset=".3" stop-color="#fffeff"/><stop offset=".6" stop-color="#8cdeff"/>
+   <stop offset=".84" stop-color="#4365ac"/><stop offset="1" stop-color="#eaffff"/>
+  </linearGradient>
+  <linearGradient id="fire" x2="0" y2="1">
+   <stop stop-color="#fa2443"/><stop offset=".52" stop-color="#ff7625"/><stop offset=".8" stop-color="#fff05a"/><stop offset="1" stop-color="#fff7ce"/>
+  </linearGradient>
+  <linearGradient id="void" x2=".4" y2="1">
+   <stop stop-color="#d784ff"/><stop offset=".45" stop-color="#6326b9"/><stop offset="1" stop-color="#140c39"/>
+  </linearGradient>
+  <g id="foot">
+   <path d="M91 99H109L113 128L134 140H66L87 128Z"/>
+   <path d="M65 139H135L145 157H55Z" fill="#191c40"/>
+   <path d="M60 148H140L142 152H58ZM53 157H147L150 162H50Z"/>
+  </g>
+  <path id="star" d="M0-26 6-7 23 0 6 6 0 26-6 6-23 0-6-7Z" fill="#fffbe0" stroke="none"/>
+  <g id="jewel" stroke="#fffbd0" stroke-width="2">
+   <path d="M0-30 25 0 0 30-25 0Z" fill="currentColor"/>
+   <path d="M-25 0H25L0 30Z" fill="#180938" opacity=".45" stroke="none"/>
+   <path d="M0-30V30L-25 0Z" fill="white" opacity=".31" stroke="none"/>
+   <use xlink:href="#star" transform="scale(.57)"/>
+  </g>
+  <path id="wing" d="M82 62Q46 56 5 12Q6 42 39 66L12 52Q19 76 52 86L28 82Q41 105 83 104L66 94Z"/>
+  <path id="horn" d="M82 110Q12 93 23 8L49 42 39 39 64 58 51 58 86 82Z"/>
+  <path id="flare" d="M82 109Q3 98 19 37L42 63Q33 37 59 19Q52 54 88 61Z"/>
+ </defs>
+ <g fill="url(#gold)" stroke="#fff1a9" stroke-width="2" stroke-linejoin="round">
+  <!-- 翠星金盃 -->
+  <g color="#00d290">
+   <use xlink:href="#foot"/>
+   <path d="M65 46H28Q29 89 77 90M135 46H172Q171 89 123 90" fill="none" stroke="#ffca61" stroke-width="10"/>
+   <path d="M51 35H149Q144 105 100 114Q56 105 51 35Z"/>
+   <path d="M47 27H153V41H47Z"/>
+   <path d="M61 46H139Q136 91 100 106Q64 91 61 46Z" fill="#09534d"/>
+   <use xlink:href="#jewel" x="100" y="72"/>
+  </g>
+  <!-- 銀翼飛盃 -->
+  <g transform="translate(200)" fill="url(#silver)" stroke="#ccfaff" color="#0798ff">
+   <use xlink:href="#foot"/>
+   <use xlink:href="#wing"/><use xlink:href="#wing" transform="translate(200) scale(-1 1)"/>
+   <path d="M54 30 84 46 100 9 116 46 146 30 130 91 100 125 70 91Z"/>
+   <path fill="#153976" d="M64 52 100 66 136 52 124 87 100 113 76 87Z"/>
+   <use xlink:href="#jewel" x="100" y="71"/>
+  </g>
+  <!-- 紫晶聖盾 -->
+  <g transform="translate(400)" color="#ae37ff">
+   <use xlink:href="#foot"/>
+   <path fill="url(#silver)" d="M35 13 57 32 145 125 138 133 43 42ZM165 13 143 32 55 125 62 133 157 42Z"/>
+   <path d="M125 135 151 109 157 115 131 141ZM75 135 49 109 43 115 69 141Z"/>
+   <path d="M100 10 158 36 149 91 100 132 51 91 42 36Z"/>
+   <path fill="url(#void)" d="M100 22 146 42 138 86 100 119 62 86 54 42Z"/>
+   <path d="M62 54 100 73 138 54 126 82 100 103 74 82Z"/>
+   <use xlink:href="#jewel" transform="translate(100 64) scale(1.15)"/>
+  </g>
+  <!-- 煉獄聖火 -->
+  <g transform="translate(600)" color="#ff3720">
+   <use xlink:href="#foot"/>
+   <g fill="url(#fire)" stroke="#ff9d48">
+    <use xlink:href="#flare"/><use xlink:href="#flare" transform="translate(200) scale(-1 1)"/>
+    <path d="M98 109Q46 80 84 34L85 57Q113 39 94 3Q128 20 121 55L139 31Q150 84 98 109Z"/>
+   </g>
+   <path fill="#fff8ac" d="M102 100Q75 80 101 47Q100 66 117 73L122 59Q131 89 102 100Z"/>
+   <path d="M30 73 100 96 170 73 138 113 100 128 62 113Z"/>
+   <path fill="#761532" d="M50 89 100 106 150 89 131 108 100 120 69 108Z"/>
+   <use xlink:href="#jewel" transform="translate(100 100) scale(.75)"/>
+  </g>
+  <!-- 深淵魔眼 -->
+  <g transform="translate(800)" fill="url(#void)" stroke="#d6adff">
+   <use xlink:href="#foot"/>
+   <use xlink:href="#horn"/><use xlink:href="#horn" transform="translate(200) scale(-1 1)"/>
+   <path d="M100 6 125 42 151 33 141 88 166 113 125 109 100 136 75 109 34 113 59 88 49 33 75 42Z"/>
+   <circle cx="100" cy="74" r="45" fill="#100928" stroke="url(#gold)" stroke-width="6"/>
+   <path fill="#cc86ff" d="M52 74Q100 16 148 74Q100 132 52 74Z"/>
+   <path fill="#300656" stroke="#fdebff" d="M100 40Q128 75 100 108Q72 75 100 40Z"/>
+   <use xlink:href="#star" transform="translate(100 72) scale(.4 .85)"/>
+  </g>
+  <!-- 星海帝冠 -->
+  <g transform="translate(1000)" color="#ff324c">
+   <use xlink:href="#foot"/>
+   <circle cx="100" cy="78" r="61" fill="none" stroke="#ffdd69" stroke-width="4"/>
+   <use xlink:href="#wing" transform="translate(0 25)"/><use xlink:href="#wing" transform="translate(200 25) scale(-1 1)"/>
+   <path d="M31 32 64 66 64 23 86 53 100 10 114 53 136 23 136 66 169 32 139 116 100 131 61 116Z"/>
+   <path fill="#711434" d="M47 63 78 83 100 42 122 83 153 63 134 105 100 117 66 105Z"/>
+   <path d="M51 89 100 102 149 89 141 107 100 122 59 107Z"/>
+   <use xlink:href="#jewel" transform="translate(100 80) scale(1.1)"/>
+   <use xlink:href="#star" transform="translate(100 20) scale(.73)"/>
+   <use xlink:href="#star" transform="translate(31 32) scale(.4)"/>
+   <use xlink:href="#star" transform="translate(169 32) scale(.4)"/>
+  </g>
+ </g>
+</svg>

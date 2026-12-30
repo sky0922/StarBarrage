@@ -1,16 +1,16 @@
 // 新的一局只繼承機體星級，重置所有臨時加成。
-function createGame(id,rank,stage) {
-  const ship=fleet[id];
-  const challenge=stage+1>=rules.challenge.firstStage;
-  const hp=ship.hp+(rank-1)*rules.hpPerStar;
+function createGame(id,rank,stage,tier=0) {
+  const ship=shipStats(id,rank);
+  const diff=difficulties[tier];
+  const hp=ship.hp;
   return {
-    enemySpeed:challenge?rules.challenge.bulletSpeed:1,
-    bossDamage:challenge?rules.challenge.bossDamage:1,
-    coinRate:challenge?rules.challenge.coins:1,
+    tier,diff,enemySpeed:diff.speed,bossDamage:diff.bossDamage,coinRate:diff.coins,
+    overdrive:0,echo:0,stormUntil:0,crystalAt:0,revived:false,
     id,ship,rank,stage,scaling:Math.min(stage,rules.scalingCap),hp,max:hp,x:240,y:584,
     time:0,wave:0,next:1,fire:0,volleys:0,safe:0,fast:0,cool:0,
     shieldStart:null, ripple:0, hitAngle:0,
-    kills:0,level:1,earned:0,won:false,pickups:0,
+    cues:new Set(), nextBlockSound:0,
+    kills:0,level:ship.level,earned:0,won:false,pickups:0,
     flash:0, enemies:[],lasers:[],bullets:[],drops:[],sparks:[]
   };
 }
@@ -24,11 +24,16 @@ function raiseShield(g,seconds){
 // 依機體設定查找專屬技能。
 const abilities = {
   // 延長速射時間。
-  overdrive(g){ g.fast+=6; },
+  overdrive(g){ g.overdrive=g.rank>=2?7:6; g.fast+=g.overdrive; },
   // 啟動防護罩。
-  barrier(g){ raiseShield(g,rules.items.shield.value); },
+  barrier(g){ raiseShield(g,g.rank>=2?6:rules.items.shield.value); },
   // 以晶體脈衝清除全場敵彈並傷害敵方。
-  pulse(g){ collect(g,'nova'); }
+  pulse(g){
+    collect(g,'nova');
+    if(g.rank>=2) for(const e of g.enemies) e.hp-=rules.items.nova.value;
+    if(g.rank>=4) g.echo=.45;
+    if(g.rank===5) g.stormUntil=g.time+4;
+  }
 };
 
 // 技能冷卻完成才可發動。
@@ -41,17 +46,17 @@ function activate(g){
 // 普通波次輪替編隊，最後召喚關卡頭目。
 function spawn(g){
   const boss=g.wave===rules.waves;
-  if(boss && themes[g.stage]==='cave') g.bossArrival=g.time;
+  if(boss && stages[g.stage].theme==='cave') g.bossArrival=g.time;
   const count=boss?1:4+g.wave%3;
   for(let i=0;i<count;i++){
     const heavy=(i+g.wave)%4===3;
-    const hp=boss?stages[g.stage][1]:(heavy?40:19)+g.scaling*4;
+    const hp=boss?stages[g.stage].hp:(heavy?40:19)+g.scaling*4;
     const x=48+i*384/Math.max(1,count-1);
-    g.enemies.push({
+    g.enemies.push(tuneEnemy(g,{
       boss,hp,max:hp,base:x,x:boss?240:x,y:-40-(i%2)*42,
       key:boss?'boss':heavy?'guard':'drone',r:boss?61:heavy?22:17,
       age:0,fire:1.8+i*.24,round:0,phase:g.wave
-    });
+    }));
   }
   g.wave++;
   g.next+=rules.interval;
@@ -59,22 +64,26 @@ function spawn(g){
 
 // 依敵人嘴部位置修正火焰起點和瞄準角度。
 function mouthOffset(g,e){
-  if(themes[g.stage]==='hive') return e.boss?52:11;
-  if(themes[g.stage]==='palace') return e.boss?45:12;
-  if(themes[g.stage]==='storm') return e.boss?8:10;
-  if(themes[g.stage]==='dragon') return e.boss?56:11;
-  if(themes[g.stage]==='cave') return e.boss?54:8;
+  if(stages[g.stage].theme==='rex') return e.boss?5:0;
+  if(stages[g.stage].theme==='hive') return e.boss?52:11;
+  if(stages[g.stage].theme==='palace') return e.boss?45:12;
+  if(stages[g.stage].theme==='storm') return e.boss?8:10;
+  if(stages[g.stage].theme==='dragon') return e.boss?56:11;
+  if(stages[g.stage].theme==='cave') return e.boss?54:8;
   return 0;
 }
 
 // 角度零指向下方，敵彈的外觀和傷害共用設定。
 function shoot(g,e,key,angle){
+  if(g.bullets.length>=combatLimits.bullets) return;
   const shot=rules.shots[key];
   const speed=(shot.speed+g.scaling*6)*g.enemySpeed;
-  const damage=shot.damage*(e.boss?g.bossDamage:1);
+  const damage=Math.round(shot.damage*(e.boss?g.bossDamage:g.diff.damage));
+  const dx=Math.sin(angle)*speed;
+  const dy=Math.cos(angle)*speed;
   const mouth=mouthOffset(g,e);
   g.bullets.push({key,x:e.x,y:e.y+mouth,r:shot.radius,damage,age:0,rate:g.enemySpeed,
-    dx:Math.sin(angle)*speed,dy:Math.cos(angle)*speed});
+    dx,dy,baseX:dx,baseY:dy});
 }
 
 // 幼龍瞄準吐火，巨龍先鎖定方向再橫掃，半血後增加兩側火球。
@@ -117,7 +126,7 @@ function windAttack(g,e,aim){
     e.fire=2.2;
     return;
   }
-  const [,,count,delay,spin]=stages[g.stage];
+  const {count,delay,spin}=stages[g.stage];
   const center=Math.sin(e.round*1.3)*spin;
   for(let i=0;i<count;i++) shoot(g,e,'blade',center+(i-(count-1)/2)*.28);
   if(e.round%3===1){
@@ -135,7 +144,7 @@ function tideAttack(g,e,aim){
     e.fire=1.9;
     return;
   }
-  const [,,count,delay,spin]=stages[g.stage];
+  const {count,delay,spin}=stages[g.stage];
   if(e.round%2===0){
     for(let i=0;i<count;i++) shoot(g,e,'drop',i*2*Math.PI/count+spin*e.round);
   }else{
@@ -152,7 +161,7 @@ function hiveAttack(g,e,aim){
     e.fire=2;
     return;
   }
-  const [,,sides,delay,spin]=stages[g.stage];
+  const {count:sides,delay,spin}=stages[g.stage];
   if(e.round%3===2){
     for(let i=-3;i<=3;i++) shoot(g,e,'sting',aim+i*.21);
   }else{
@@ -167,14 +176,51 @@ function hiveAttack(g,e,aim){
   e.fire=delay;
 }
 
+// 迅猛龍吐火。暴龍先打兩波交錯火扇，再停步鎖定方向連噴，半血後加兩側火線。
+function rexAttack(g,e,aim){
+  const cfg=rules.rex;
+  if(!e.boss){
+    shoot(g,e,'flame',aim);
+    if(e.key==='guard'){
+      shoot(g,e,'flame',aim-.32);
+      shoot(g,e,'flame',aim+.32);
+    }
+    e.fire=2.15;
+    return;
+  }
+  const {count,delay,spin}=stages[g.stage];
+  if(e.round%3!==2){
+    const shift=e.round%3===0?0:spin;
+    for(let i=0;i<count;i++) shoot(g,e,'flame',(i-(count-1)/2)*cfg.spread+shift);
+    e.fire=delay;
+    e.round++;
+    return;
+  }
+  if(!e.jet){
+    e.jet=cfg.volley;
+    e.aim=aim;
+    e.fire=cfg.charge;
+    return;
+  }
+  shoot(g,e,'flame',e.aim);
+  if(e.hp<e.max*.5){
+    shoot(g,e,'flame',e.aim-.42);
+    shoot(g,e,'flame',e.aim+.42);
+  }
+  e.jet--;
+  e.fire=e.jet?cfg.gap:cfg.recovery;
+  if(!e.jet) e.round++;
+}
+
 // 小怪瞄準玩家，頭目依關卡切換螺旋、交錯環及扇射。
 function attack(g,e){
-  const cave=themes[g.stage]==='cave';
+  const cave=stages[g.stage].theme==='cave';
   const aim=Math.atan2(g.x-e.x,g.y-e.y-mouthOffset(g,e));
-  if(themes[g.stage]==='dragon') return breatheFire(g,e,aim);
-  if(themes[g.stage]==='storm') return windAttack(g,e,aim);
-  if(themes[g.stage]==='palace') return tideAttack(g,e,aim);
-  if(themes[g.stage]==='hive') return hiveAttack(g,e,aim);
+  if(stages[g.stage].theme==='rex') return rexAttack(g,e,aim);
+  if(stages[g.stage].theme==='dragon') return breatheFire(g,e,aim);
+  if(stages[g.stage].theme==='storm') return windAttack(g,e,aim);
+  if(stages[g.stage].theme==='palace') return tideAttack(g,e,aim);
+  if(stages[g.stage].theme==='hive') return hiveAttack(g,e,aim);
   if(cave && !e.boss){
     shoot(g,e,'flame',aim);
     if(e.key==='guard'){
@@ -189,12 +235,12 @@ function attack(g,e){
     e.fire=2.6-g.scaling*.18;
     return;
   }
-  const [,,count,delay,spin]=stages[g.stage];
+  const {count,delay,spin}=stages[g.stage];
   for(let i=0;i<count;i++){
     let angle=i*Math.PI*2/count+e.round*spin;
-    if(g.stage===1) angle+=.22*Math.sin(4*angle);
-    if(g.stage===2) angle+=.17*Math.sin(i*2+e.round);
-    if(g.stage>=3 && e.round%2) angle*=-1;
+    if(stages[g.stage].theme==='temple') angle+=.22*Math.sin(4*angle);
+    if(stages[g.stage].theme==='ring') angle+=.17*Math.sin(i*2+e.round);
+    if(cave && e.round%2) angle*=-1;
     shoot(g,e,cave?(i%3?'flame':'blood'):(i%4?'pink':'violet'),angle);
   }
   if(e.round%3===2){
@@ -208,13 +254,14 @@ function attack(g,e){
 function volley(g){
   g.volleys++;
   const n=g.level;
-  const damage=g.ship.damage*(1+(g.rank-1)*rules.damagePerStar)*(1+.17*(n-1));
+  const damage=g.ship.damage*(1+.17*(n-1));
+  const pierce=g.id==='swift' && g.rank>=3 && (g.volleys%4===0 || (g.rank>=4 && g.overdrive>0));
   for(let i=0;i<n;i++){
     const offset=i-(n-1)/2;
     const mount=offset*2/Math.max(1,n-1);
     const spread=g.ship.weapon==='dart'?19:34;
     g.lasers.push({x:g.x+mount*g.ship.width*.26,y:g.y-20,dx:offset*spread,dy:-590,
-      key:g.ship.weapon,damage});
+      key:g.ship.weapon,damage,hits:pierce?new Set():null});
   }
   g.fire=g.ship.delay*(g.fast>0?.48:1);
 }
@@ -251,9 +298,10 @@ function collect(g,key){
 // 擊破敵機時取得經驗、金幣及輪替補給。
 function destroy(g,e){
   burst(g,e,'#ffb245');
+  if(e.summoned) return;
   g.earned+=rules.killCoins*g.coinRate;
   g.kills++;
-  g.level=Math.min(rules.maxLevel,1+Math.floor(g.kills/rules.killsPerLevel));
+  g.level=Math.min(rules.maxLevel,g.ship.level+Math.floor(g.kills/rules.killsPerLevel));
   if(e.boss){
     g.finish={x:e.x,y:e.y,elapsed:0};
     g.won=true;
@@ -269,10 +317,10 @@ function advance(list,dt){
   for(let i=list.length-1;i>=0;i--){
     const obj=list[i];
     obj.x+=obj.dx*dt;
+    if(obj.rate) obj.age+=dt*obj.rate;
     if(obj.key==='tornado' || obj.key==='pearl'){
       const tornado=obj.key==='tornado';
       const travel=dt*obj.rate;
-      obj.age+=travel;
       obj.x+=Math.cos(obj.age*(tornado?4:6))*(tornado?94:48)*travel;
     }
     obj.y+=obj.dy*dt;
@@ -285,6 +333,13 @@ function advance(list,dt){
 function hurt(g,damage){
   if(g.safe>0) return;
   g.hp=Math.max(0,g.hp-damage);
+  if(!g.hp && g.id==='titan' && g.rank===5 && !g.revived){
+    g.revived=true;
+    g.hp=Math.ceil(g.max*.3);
+    raiseShield(g,3);
+    g.cues.add('shield');
+    return;
+  }
   g.safe=rules.invulnerability;
   burst(g,g,'#ff4065');
 }
@@ -310,18 +365,23 @@ function enemiesStep(g,dt){
     const e=g.enemies[i];
     e.age+=dt;
     if(e.boss){
-      e.y=Math.min(190,e.y+130*dt);
-      e.x=240+96*Math.sin(e.age*.88);
+      if(!e.jet) e.y=Math.min(190,e.y+130*dt);
+      // 暴龍蓄力時固定位置，結束後由原位置繼續走動。
+      if(!e.jet){
+        e.walk=(e.walk??0)+dt;
+        e.x=240+96*Math.sin(e.walk*.88);
+      }
     }else{
       e.y+=(64+g.scaling*5)*dt;
       e.x=e.base+33*Math.sin(e.age*1.7+e.phase);
     }
     for(let j=g.lasers.length-1;j>=0 && e.hp>0;j--){
       const b=g.lasers[j];
-      if(hitsEnemy(e,b,5)){
+      if(!b.hits?.has(e) && hitsEnemy(e,b,5)){
         impact(g,b);
         e.hp-=b.damage*(e.boss?1-rules.bossArmor:1);
-        g.lasers.splice(j,1);
+        if(b.hits) b.hits.add(e);
+        else g.lasers.splice(j,1);
       }
     }
     if(e.hp<=0 || e.y>790){
@@ -329,9 +389,10 @@ function enemiesStep(g,dt){
       g.enemies.splice(i,1);
       continue;
     }
-    if(hitsEnemy(e,g,4)) hurt(g,20*(e.boss?g.bossDamage:1));
+    if(hitsEnemy(e,g,4)) hurt(g,Math.round(20*(e.boss?g.bossDamage:g.diff.damage)));
+    extraAttacks(g,e);
     e.fire-=dt;
-    if(e.fire<=0 && e.y<670 && e.y>30) attack(g,e);
+    if(e.fire<=0 && e.y<670 && e.y>30) enemyVolley(g,e);
   }
 }
 
@@ -339,21 +400,31 @@ function enemiesStep(g,dt){
 function step(g,dt,dx,dy,dragX=0,dragY=0){
   g.time+=dt;
   g.flash=Math.max(0,g.flash-dt);
-  for(const key of ['fire','safe','fast','cool','ripple']) g[key]=Math.max(0,g[key]-dt);
-  if(!g.safe) g.shieldStart=null;
+  const previousSafe=g.safe;
+  for(const key of ['fire','safe','fast','overdrive','cool','ripple']) g[key]=Math.max(0,g[key]-dt);
+  if(!g.safe && g.shieldStart!==null){
+    if(g.id==='titan' && g.rank>=3) g.hp=Math.min(g.max,g.hp+Math.ceil(g.max*.05));
+    g.shieldStart=null;
+  }
   g.x=Math.max(23,Math.min(457,g.x+dx*g.ship.speed*dt+dragX));
   g.y=Math.max(120,Math.min(720,g.y+dy*g.ship.speed*dt+dragY));
   if(g.time>=g.next && g.wave<=rules.waves) spawn(g);
   if(!g.fire) volley(g);
+  starEffects(g,dt);
   for(const list of [g.lasers,g.bullets,g.drops,g.sparks]) advance(list,dt);
+  varyShots(g);
   for(let i=g.drops.length-1;i>=0;i--){
     const item=g.drops[i];
     item.x=Math.max(26,Math.min(454,item.base+rules.pickup.drift*Math.sin(item.y/40)));
-    if(near(g,item,38)){
+    if(near(g,item,g.ship.reach)){
       collect(g,item.key);
+      g.cues.add(item.key==='heal'?'pickup':item.key);
       g.drops.splice(i,1);
       g.pickups++;
     }
+  }
+  if(g.shieldStart!==null && previousSafe>rules.shieldFx.warning && g.safe<=rules.shieldFx.warning){
+    g.cues.add('expire');
   }
   enemiesStep(g,dt);
   if(g.won) return;
@@ -361,7 +432,14 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
     const b=g.bullets[i];
     if(near(g,b,b.r+4)){
       if(g.shieldStart!==null){
+        if(g.id==='titan' && g.rank>=4){
+          g.lasers.push({x:g.x,y:g.y,dx:-b.dx,dy:-Math.max(320,Math.abs(b.dy)),damage:b.damage*.6,key:'crescent'});
+        }
         g.ripple=rules.shieldFx.ripple;
+        if(g.time>=g.nextBlockSound){
+          g.cues.add('block');
+          g.nextBlockSound=g.time+rules.sound.blockGap;
+        }
         g.hitAngle=Math.atan2(-b.dy,-b.dx);
       }
       if(b.key==='blood' && !g.safe){

@@ -4,8 +4,8 @@
 <title>星耀彈幕 · Star Barrage</title>
 <link rel="icon" sizes="16x16" href="icon-16.png">
 <link rel="icon" sizes="32x32" href="icon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><link rel="stylesheet" href="css/style.css?v=hive1">
-</head><body>
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><link rel="stylesheet" href="css/style.css?v=items1">
+<link rel="stylesheet" href="css/honors.css?v=crowns1"></head><body>
 <main>
 <canvas width="960" height="1500"></canvas>
 <header><strong class="coin" id="bank"></strong><button id="sound" type="button">🔊</button><button id="pageLock" type="button" aria-pressed="true">🔒</button><button id="language"></button><button id="shop"></button><button id="pause" hidden>Ⅱ</button></header>
@@ -13,6 +13,7 @@
 <div class="brand">✦　 S T A R　 B A R R A G E　 ✦</div>
 <h1 id="title"></h1>
 <h3 id="choose"></h3><div id="ships"></div>
+<div id="campaign"><button id="difficulty"></button><button id="hall"></button></div>
 <div id="routes"><h3 id="stage"></h3>
   <nav><button id="prevPage">‹</button><div id="levels"></div><button id="nextPage">›</button></nav>
 </div>
@@ -25,10 +26,24 @@
   <button id="randomStage" hidden></button>
   <button id="home"></button>
 </section>
+<section id="panel" hidden>
+  <h2 id="heading"></h2><div id="tiers"></div>
+  <div id="detail"></div><button class="primary" id="confirm"></button><button id="return"></button>
+</section>
+<section id="ceremony" hidden>
+  <div id="trophies"></div><div id="medal"></div>
+  <h2 id="honor"></h2><div id="prize" class="coin"></div><div id="promotion"></div>
+  <button id="skip"></button><div id="results" hidden>
+    <button id="challenge" class="primary"></button><button id="shuffle"></button><button id="records"></button><button id="hangar"></button>
+  </div>
+</section>
 <output id="warning"></output>
 </main>
-<script src="js/settings.js?v=hive1"></script><script src="js/lang.js?v=hive1"></script><script src="js/art.js?v=hive1"></script>
-<script src="js/game.js?v=hive1"></script><script src="js/sound.js?v=hive1"></script><script src="js/ui.js?v=hive1"></script>
+<script src="js/settings.js?v=rex1"></script><script src="js/lang.js?v=crowns1"></script><script src="js/art.js?v=rex1"></script>
+<script src="js/stages.js?v=rex1"></script><script src="js/difficulty.js?v=rex1"></script><script src="js/growth.js?v=honor1"></script>
+<script src="js/progress.js?v=honor1"></script>
+<script src="js/game.js?v=rex1"></script><script src="js/sound.js?v=boom1"></script><script src="js/ui.js?v=honor1"></script>
+<script src="js/honors.js?v=crowns1"></script>
 </body></html>
 
 

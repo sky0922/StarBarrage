@@ -15,11 +15,21 @@ const words = {
   resume:['繼續','Resume'], retry:['再次出擊','Retry'], next:['下一關','Next stage'],
   unlock:['解鎖一星','Unlock'], locked:['未解鎖','Locked'],
   max:['已達五星','Max rank'], upgrade:['升星','Upgrade'], short:['還差','Need'],
-  bonus:['每星增加 12 HP 與 10% 基礎火力','Each star adds 12 HP and 10% base power'],
+  cups:[['翠星金盃','銀翼飛盃','紫晶聖盾','煉獄聖火','深淵魔眼','星海帝冠'],['Jade Star','Silver Wings','Crystal Shield','Inferno Flame','Abyssal Eye','Astral Crown']],
+  modes:[['簡單','普通','困難','煉獄','深淵','噩夢'],['Easy','Normal','Hard','Inferno','Abyss','Nightmare']],
+  traits:[['熟悉各關攻勢','頭目殘血狂暴','精英敵機與頭目追擊','半血變身與分裂彈','增援與變速彈','瀕死環形彈幕'],['Standard waves','Boss rage at low HP','Elites and aimed volleys','Phase shift and split shots','Reinforcements and speed shifts','Final radial barrage']],
+  difficulty:['選擇難度','Difficulty'],hall:['榮譽殿堂','Hall of Fame'],
+  first:['全關首通獎勵','First full clear'],claim:['領取獎勵','Claim reward'],replay:['重播授勳','Replay ceremony'],
+  select:['選擇','Select'],earned:['已領取','Claimed'],skip:['略過動畫','Skip'],
+  unlockMode:['完成前一難度的所有關卡','Clear every stage of the previous difficulty'],
+  full:['全關通關','Campaign clear'],legend:['星海傳奇','Star Legend'],promote:['解鎖','Unlocked'],
+  missing:['補打第 {n} 關','Clear Stage {n}'],challenge:['挑戰','Challenge'],
+  damage:['單發','Shot'],rate:['每秒射擊','Volleys/s'],cooldown:['冷卻','Cooldown'],reach:['拾取範圍','Pickup range'],
+  stats:['頭目生命 / 傷害 / 敵彈速度','Boss HP / Damage / Bullet speed'],
+  swiftStars:[['超頻 6 秒','超頻 7 秒','每四輪穿透','超頻全程穿透','超頻雙雷射'],['6s boost','7s boost','Pierce every fourth volley','Pierce while boosted','Twin boost lasers']],
+  titanStars:[['護盾 5 秒','護盾 6 秒','盾消失回復 5% 生命','護盾反射 60% 傷害','每局復活一次，恢復 30% 生命並開盾'],['5s shield','6s shield','Repair 5% on shield expiry','Reflect 60% damage','Revive once at 30% HP with shield']],
+  prismStars:[['晶體脈衝','雙倍脈衝傷害','追蹤水晶','追加第二次脈衝','脈衝啟動水晶風暴'],['Crystal pulse','Double pulse damage','Homing crystals','Second pulse','Pulse triggers crystal storm']],
   warning:['無法寫入存檔','Unable to save'],
   prevPage:['上一頁','Previous page'], nextPage:['下一頁','Next page'],
-  clearFirst:['先通過第 {n} 關','Clear Stage {n} first'],
-  names:[['藍星軌道','日蝕神殿','碎星天環','血月蝠窟','熔岩龍巢','暴風天峽','滄海龍宮','百花蜂谷'],['Blue Orbit','Eclipse Temple','Shattered Halo','Bloodmoon Cavern','Dragon Caldera','Tempest Gorge','Dragon Palace','Blossom Hive']]
+  clearFirst:['先通過第 {n} 關','Clear Stage {n} first']
 };
-
-

@@ -1,0 +1,29 @@
+#menu{gap:1.7cqw}
+#campaign,#results{display:flex;gap:2cqw;justify-content:center}
+#campaign button{flex:1;padding:1.4cqw;font-size:3.4cqw}
+#hall{position:relative;color:#ffe39f}
+#hall.pending:after{content:"";position:absolute;right:1cqw;top:1cqw;background:#ff495c;width:2cqw;height:2cqw;border-radius:50%;box-shadow:0 0 9px #ff516c}
+#levels .cleared:before{content:"✓";position:absolute;left:.4cqw;top:0;font-size:2.7cqw;color:#6bffc3}
+#panel,#ceremony{background:radial-gradient(ellipse at 50% 30%,#163760f5,#060e26fa 70%);padding:3cqw;border:1px solid #99cfff55;border-radius:4cqw;font-size:3.5cqw}
+#tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw}
+#tiers button{padding:1.5cqw 0;color:var(--color);background:linear-gradient(155deg,#ffffff12,#07102899)}
+#tiers button.selected{border-color:var(--color);box-shadow:inset 0 0 18px color-mix(in srgb,var(--color) 30%,transparent)}
+#detail{line-height:1.65;white-space:pre-line;font-size:3.2cqw}
+.cup{position:relative;display:inline-block;width:1em;height:.84em;background:url(../assets/cup.svg?v=crowns1) var(--cup-x,0%) center/600% 100% no-repeat;filter:drop-shadow(0 0 .04em var(--color))}
+.cup.dim{filter:grayscale(1);opacity:.52}
+#tiers .cup{font-size:19cqw;display:block;margin:auto}
+#tiers small{font-size:2.6cqw}
+#ceremony{inset:9% 0 0;background:none;border:none;gap:3cqw}
+#medal,#trophies{line-height:0;font-size:48cqw}
+#trophies{font-size:12cqw;min-height:10cqw}
+#honor{font-size:6cqw;text-shadow:0 2px 6px #020517}
+#prize{color:#ffdf8f;font-size:7cqw}
+#promotion{min-height:10cqw;white-space:pre-line}
+#results{display:grid;grid-template-columns:1fr 1fr}
+#results .primary{font-size:3.5cqw}
+#results button{padding:2cqw}
+#skip{align-self:center}
+#warning{z-index:5}
+#menu .legend{color:#ffe490;text-shadow:0 0 14px #ff8e38}
+#guide{white-space:pre-line}
+#medal.legend .cup{filter:drop-shadow(0 0 .07em #ffb52c99)}

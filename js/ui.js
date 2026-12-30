@@ -13,7 +13,7 @@ function loadProfile(){
   }catch{
     el('warning').textContent=words.warning[0];
   }
-  data.open=Math.max(3,data.open);
+  restoreProgress(data);
   if(!fleet[data.id]) data.id=Object.keys(fleet)[0];
   // 舊版免費機體只有升過星才視為已購買。
   for(const id in fleet){
@@ -74,7 +74,7 @@ function shipCard(id){
   const button=document.createElement('button');
   const n=profile.ranks[id];
   const ship=fleet[id];
-  const hp=ship.hp+rules.hpPerStar*Math.max(0,n-1);
+  const hp=shipStats(id,n).hp;
   button.classList.toggle('selected',(preview??profile.id)===id);
   button.style.setProperty('--tint',ship.color+'88');
   button.innerHTML=`<span class="model"><img draggable="false" src="${sprites[id].src}"><img draggable="false" src="${sprites[ship.weapon+Math.max(1,n)].src}"></span>${t(id)}
@@ -100,8 +100,9 @@ function shipCard(id){
 function stageButton(i){
   const button=document.createElement('button');
   button.textContent=String(i+1).padStart(2,'0');
+  button.classList.toggle('cleared',campaign().cleared.includes(stages[i].id));
   button.classList.toggle('locked',i>=profile.open);
-  button.title=t('names')[i]+(i>=profile.open?' · '+t('locked'):'');
+  button.title=stages[i].names[profile.lang]+(i>=profile.open?' · '+t('locked'):'');
   button.setAttribute('aria-label',button.textContent+' '+button.title);
   button.classList.toggle('selected',stage===i);
   // 切換關卡背景及關名。
@@ -118,7 +119,7 @@ function showRoutes(){
   const page=Math.floor(stage/size);
   const pages=Math.ceil(stages.length/size);
   const start=page*size;
-  el('stage').textContent=t('stage')+'　'+t('names')[stage]+'　·　'+(page+1)+' / '+pages;
+  el('stage').textContent=t('stage')+'　'+stages[stage].names[profile.lang]+'　·　'+(page+1)+' / '+pages;
   el('levels').replaceChildren();
   for(let i=start;i<Math.min(start+size,stages.length);i++) el('levels').append(stageButton(i));
   el('prevPage').disabled=page===0;
@@ -176,6 +177,7 @@ el('pageLock').onclick=function togglePageLock(){
 
 // 重繪機庫或商店。
 function menu(){
+  el('panel').hidden=el('ceremony').hidden=true;
   remainingStages=null;
   updateSound();
   updatePageLock();
@@ -194,6 +196,7 @@ function menu(){
   for(const id in fleet) el('ships').append(shipCard(id));
   el('routes').hidden=shopOpen;
   showRoutes();
+  showCampaign();
   const rank=profile.ranks[preview??profile.id];
   const cost=rules.prices[rank];
   const action=el('action');
@@ -204,7 +207,7 @@ function menu(){
     if(cost) action.append(coinLabel(cost));
     if(cost>profile.coins) action.append('　('+t('short')+' '+(cost-profile.coins)+')');
   }
-  el('guide').textContent=t(shopOpen?'bonus':'guide');
+  el('guide').textContent=shopOpen?previewStats(preview??profile.id,rank):t('guide');
   el('items').replaceChildren();
   for(const [key,{color}] of Object.entries(rules.items)){
     const label=document.createElement('span');
@@ -242,20 +245,22 @@ function resetInput(){
 // 開始新一局或繼續暫停中的任務。
 function play(resume=false){
   if(!profile.ranks[profile.id] || preview || stage>=profile.open) return;
-  if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage);
+  if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage,profile.tier);
   mode='play';
   wake();
   gunSound.prepare(game.ship.weapon);
   resetInput();
-  for(const key of ['menu','language','shop','dialog']) el(key).hidden=true;
+  for(const key of ['menu','language','shop','dialog','panel','ceremony']) el(key).hidden=true;
   el('pause').hidden=el('controls').hidden=false;
   bank();
 }
 
 // 每局只結算一次，失敗或返回機庫也保留擊殺獎勵。
 function settle(){
+  if(game.settled) return;
+  game.settled=true;
   profile.coins+=game.earned;
-  if(game.won) profile.open=Math.max(profile.open,Math.min(stage+2,stages.length));
+  if(game.won) recordClear(game);
   save();
 }
 
@@ -279,14 +284,19 @@ function dialog(state){
   resetInput();
   if(state!=='pause' && !afterVictory) settle();
   el('controls').hidden=el('pause').hidden=true;
+  if(state==='win' && game.award!==undefined){
+    startAward(game.award,false,game.earned);
+    return;
+  }
   el('dialog').hidden=false;
   document.querySelector('h2').textContent=t(state);
-  document.querySelector('p').replaceChildren(t('names')[stage]+'　',coinLabel('+'+game.earned));
+  document.querySelector('p').replaceChildren(stages[stage].names[profile.lang]+'　',coinLabel('+'+game.earned));
   const finalStage=stage===stages.length-1;
-  el('randomStage').hidden=state!=='win' || stages.length<2 || (!finalStage && !remainingStages);
+  game.missing=game.won && finalStage?missingStage(campaign()):-1;
+  el('randomStage').hidden=game.missing>=0 || state!=='win' || stages.length<2 || (!finalStage && !remainingStages);
   el('randomStage').textContent='⚄　'+t('randomStage');
   const next=game.won && !finalStage && !remainingStages;
-  el('again').textContent=t(state==='pause'?'resume':next?'next':'retry');
+  el('again').textContent=game.missing>=0?t('missing').replace('{n}',game.missing+1):t(state==='pause'?'resume':next?'next':'retry');
   el('home').textContent=t('back');
   bank();
 }
@@ -365,6 +375,11 @@ el('pause').onclick=function(){ dialog('pause'); };
 // 最終關過關後將其他地圖逐一抽完，再開始下一輪，避免連續重複。
 el('randomStage').onclick=function(){
   if(mode!=='win' || el('randomStage').hidden) return;
+  randomMission();
+};
+
+// 由戰鬥結算或授勳畫面進入同一套不重複抽關流程。
+function randomMission(){
   if(!remainingStages?.length){
     remainingStages=[];
     for(let i=0;i<Math.min(profile.open,stages.length);i++){
@@ -375,11 +390,12 @@ el('randomStage').onclick=function(){
   const index=Math.floor(Math.random()*remainingStages.length);
   stage=remainingStages.splice(index,1)[0];
   play();
-};
+}
 
 // 繼續遊戲、前往下一關或重玩。隨機模式重玩保留目前地圖。
 el('again').onclick=function(){
-  if(game.won && !remainingStages && stage<stages.length-1) stage++;
+  if(game.missing>=0) stage=game.missing;
+  else if(game.won && !remainingStages && stage<stages.length-1) stage++;
   play(mode==='pause');
 };
 // 離場時保留尚未結算的獎勵。
@@ -389,7 +405,7 @@ el('home').onclick=function(){
 };
 // 處理方向、技能及暫停快捷鍵。
 window.onkeydown=function(event){
-  if(mode==='menu') return;
+  if(mode!=='play' && mode!=='pause') return;
   const code=event.code;
   if(code==='Space'||code.startsWith('Arrow')) event.preventDefault();
   if(event.repeat) return;
@@ -419,7 +435,7 @@ function stopFrames(){
 // 只有前景動態畫面才排入下一幀。
 function queueFrame(){
   waitId=0;
-  if(active && !frameId && (mode==='menu'||mode==='play'||mode==='victory')){
+  if(active && !frameId && (mode==='menu'||mode==='play'||mode==='victory'||mode==='award')){
     frameId=requestAnimationFrame(frame);
   }
 }
@@ -474,13 +490,17 @@ function frame(now){
   }
   let dt=last?Math.min(.08,(now-last)/1000):0;
   last=now;
+  if(mode==='award'){
+    advanceAward(dt);
+    queueFrame();
+    return;
+  }
   if(mode==='play'){
     const x=stickX+keys.has('ArrowRight')-keys.has('ArrowLeft');
     const y=stickY+keys.has('ArrowDown')-keys.has('ArrowUp');
     const length=Math.max(1,Math.hypot(x,y));
     // 長距離滑動拆成小步，沿途仍檢查敵彈與補給。
     const before=game.volleys;
-    const pickups=game.pickups;
     const steps=Math.max(1,Math.ceil(dt*60),Math.ceil(Math.hypot(dragX,dragY)/5));
     for(let i=0;i<steps;i++){
       step(game,dt/steps,x/length,y/length,dragX/steps,dragY/steps);
@@ -491,7 +511,10 @@ function frame(now){
       }
     }
     if(mode==='play' && game.volleys!==before) gunSound.fire(game.ship.weapon);
-    if(game.pickups!==pickups && mode!=='lose') gunSound.fire('pickup');
+    if(game.cues.size){
+      if(mode!=='lose') for(const key of game.cues) gunSound.fire(key);
+      game.cues.clear();
+    }
     dragX=dragY=0;
     bank();
     const caption=game.cool?Math.ceil(game.cool)+'s':t(game.ship.skill);
@@ -512,7 +535,6 @@ function frame(now){
     waitId=setTimeout(queueFrame,1000/fps);
   }else queueFrame();
 }
-menu();
 
 
 
