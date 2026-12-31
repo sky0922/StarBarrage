@@ -6,6 +6,8 @@ const rules = {
   awardSeconds:5,
   // 時間單位為秒，機庫降低更新頻率，戰鬥長時間無輸入則暫停。
   power: {menuFps:30, idleFps:15, slowAfter:30, sleepAfter:60},
+  // 時鐘展開、開始收束、飛行與淡出以秒計，半徑為戰場座標。
+  clockFx:{open:.23,hold:.42,travel:.48,fade:.32,large:204,small:88},
   companions:{
     helpers:[2,2,2,4,6],helperTime:[6,8,8,8,8],interval:.36,power:1.4,
     slow:.6,slowTime:5,freeze:[0,0,0,1,2],repair:[0,.1,.4,.4,.4],

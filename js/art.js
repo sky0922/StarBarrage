@@ -4,8 +4,8 @@ ctx.scale(2,2);
 const sprites = {};
 
 // 將向量圖快取為共用圖片供機庫及戰場使用。
-function sprite(key, color, body) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" width="256" height="256">
+function sprite(key, color, body, size=256) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" width="${size}" height="${size}">
   <defs><linearGradient id="metal" x2="1" y2=".35"><stop stop-color="#283460"/><stop offset=".45" stop-color="white"/><stop offset=".6" stop-color="#9aadd9"/><stop offset="1" stop-color="#172042"/></linearGradient>
   <radialGradient id="glow"><stop stop-color="white"/><stop offset=".48" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>
   <g fill="${color}">${body}</g></svg>`;

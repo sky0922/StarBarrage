@@ -43,10 +43,7 @@ function chapterSprites(){
   sprite('hatchSpark','#ffb624',glow+'<path fill="#fff8c9" d="M0-42L8-8 36 0 8 8 0 42-8 8-36 0-8-8Z"/>');
   sprite('grass','#7dd569','<path d="M-29 50Q-26 0-49-19Q-18-3-13 26L-8-49Q5-23 3 24Q21-17 42-31Q22 5 20 50Z"/>');
   sprite('claw','#ffb642','<path d="M-34 31Q-35-5-11-38L-23 20ZM-12 38Q-11-6 12-42L0 29ZM11 35Q13-1 35-31L22 25Z" stroke="#fff6ca" stroke-width="4"/>');
-  let dial='<circle r="47" fill="#592b89" fill-opacity=".27" stroke="#ffe28b"/><circle r="34" fill="none" stroke="#ffd880"/>';
-  const nums=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
-  for(let i=0;i<12;i++) dial+='<text transform="rotate('+i*30+')" y="-37" fill="#ffe7a6" font-size="8" text-anchor="middle">'+nums[i]+'</text>';
-  sprite('dial','#ffe495',dial);
+  clockSprites();
 }
 
 // 沼澤氣泡、飛沙及草浪只在對應地圖前景逐幀繪製。
@@ -235,23 +232,7 @@ function companionEffects(g){
       model('bunny',x,g.y+formation[i][1],32);
     }
   }
-  if(g.time<g.slowUntil){
-    const elapsed=g.time-g.spellAt;
-    const frozen=g.time<g.freezeUntil;
-    const radius=frozen?142:96;
-    ctx.globalAlpha=frozen?.9:.65;
-    ctx.translate(g.x,g.y);
-    draw('dial',0,0,radius*2);
-    if(!reducedMotion.matches) ctx.rotate(frozen?0:(g.time-g.freezeUntil)*.8);
-    ctx.strokeStyle='#ffe490';
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.moveTo(-radius*.35,-radius*.25);
-    ctx.lineTo(0,0);
-    ctx.lineTo(0,-radius*.67);
-    ctx.stroke();
-    if(elapsed<.7 && g.rank>=2) draw('heal',0,-66,31);
-  }
+  if(g.time<g.slowUntil) drawClockSpell(g);
   if(g.gulpUntil) drawFeast(g);
   if(g.time<g.breathUntil) drawRelease(g);
   if(g.time<g.finishTextUntil){
