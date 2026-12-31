@@ -31,6 +31,13 @@ small{font-size:2.8cqw;display:block;color:#cedefa;line-height:1.55}
 #routes nav>button{width:10cqw;font-size:6cqw;padding:0}
 #levels{flex:1;gap:1.5cqw}
 #levels button{width:12cqw;font-size:4cqw;padding:2cqw 0;position:relative}
+/* 未讀提示只在重建選單時更新，不使用動畫或計時器。 */
+.hasNew,#ships button{position:relative}
+.hasNew::after{content:"";position:absolute;top:-.65cqw;right:-.45cqw;width:2.1cqw;height:2.1cqw;border-radius:50%;background:#ff304d;border:.25cqw solid #ffe8ea;box-shadow:0 0 1cqw #ff244488;pointer-events:none}
+.newBadge{position:absolute;top:-1.45cqw;right:-.4cqw;z-index:1;background:#fff5eb;color:#cf0a30;border-radius:1cqw;padding:.15cqw .8cqw;font:italic 900 2.55cqw/1.13 system-ui;box-shadow:0 1px 4px #12051c77;pointer-events:none}
+.newBadge::before{content:"New!"}
+#ships .newBadge{top:.85cqw;right:.85cqw;font-size:3cqw}
+#levels .locked:has(.newBadge)::after{top:auto;bottom:-.5cqw;right:-.4cqw}
 #levels .locked{color:#a6b5c7}
 #levels .locked::after{content:"🔒";position:absolute;right:-.5cqw;top:-1cqw;font-size:2.5cqw}
 button.selected{border-color:#ffdf98;box-shadow:inset 0 0 17px #ffbf4055;background-color:#155088}

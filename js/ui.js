@@ -14,6 +14,9 @@ function loadProfile(){
     el('warning').textContent=words.warning[0];
   }
   restoreProgress(data);
+  // 首次導入時只預設初代十關及三架戰機已讀，後續追加內容一律依 ID 判斷。
+  data.seenStages??=[...legacyRoute,'rex','polar'];
+  data.seenShips??=['swift','titan','prism'];
   if(!fleet[data.id]) data.id=Object.keys(fleet)[0];
   // 舊版免費機體只有升過星才視為已購買。
   for(const id in fleet){
@@ -32,6 +35,28 @@ let remainingStages=null;
 let shopOpen=false;
 let preview=null;
 
+// 各難度共用已讀紀錄，換頁和自動預選都不清除提示。
+function markSeen(list,id){
+  if(list.includes(id)) return;
+  list.push(id);
+  save();
+}
+
+// 查詢戰機是否仍需提示。
+function newShip(id){
+  return !profile.seenShips.includes(id);
+}
+
+// 保留按鈕原有文字與關卡編號，讓角標不占用排版空間。
+function newBadge(button){
+  const badge=document.createElement('span');
+  badge.className='newBadge';
+  badge.setAttribute('aria-hidden','true');
+  button.append(badge);
+  const label=button.getAttribute('aria-label')??button.textContent.trim();
+  button.setAttribute('aria-label',label+' · New!');
+}
+
 // 以戰機識別碼決定機庫分頁，商店共用相同選擇。
 function showSquads(){
   const id=preview??profile.id;
@@ -43,6 +68,7 @@ function showSquads(){
     const selected=ids.includes(id);
     tab.textContent=t('squads')[index];
     tab.classList.toggle('selected',selected);
+    tab.classList.toggle('hasNew',ids.some(newShip));
     tab.setAttribute('aria-pressed',String(selected));
     // 未解鎖的分頁先預覽，不會扣款或覆寫已選機體。
     tab.onclick=function(){
@@ -111,16 +137,19 @@ function shipCard(id){
   button.innerHTML=`<span class="model"><img draggable="false" src="${sprites[id].src}"><img draggable="false" src="${sprites[(ship.art??ship.weapon)+Math.max(1,n)].src}"></span>${t(id)}
     <b>${n?'★'.repeat(n)+'☆'.repeat(5-n):t('locked')}</b>
     <small>HP ${hp} · ${t(ship.skill)}<br>${t(id+'Info')}</small>`;
+  if(newShip(id)) newBadge(button);
   // 切換選用戰機並同步儲存。
   button.onclick=function(){
     preview=null;
     if(!profile.ranks[id]){
+      markSeen(profile.seenShips,id);
       shopOpen=true;
       preview=id;
       menu();
       return;
     }
     profile.id=id;
+    if(newShip(id)) profile.seenShips.push(id);
     save();
     menu();
   };
@@ -136,9 +165,11 @@ function stageButton(i){
   button.title=stages[i].names[profile.lang]+(i>=profile.open?' · '+t('locked'):'');
   button.setAttribute('aria-label',button.textContent+' '+button.title);
   button.classList.toggle('selected',stage===i);
+  if(!profile.seenStages.includes(stages[i].id)) newBadge(button);
   // 切換關卡背景及關名。
   button.onclick=function(){
     stage=i;
+    markSeen(profile.seenStages,stages[i].id);
     menu();
   };
   return button;
@@ -153,6 +184,16 @@ function showRoutes(){
   el('stage').textContent=t('stage')+'　'+stages[stage].names[profile.lang]+'　·　'+(page+1)+' / '+pages;
   el('levels').replaceChildren();
   for(let i=start;i<Math.min(start+size,stages.length);i++) el('levels').append(stageButton(i));
+  // 箭頭指向該方向的所有未讀頁面，即使中間一頁已經看完也能找到。
+  let before=false;
+  let after=false;
+  for(const [i,item] of stages.entries()){
+    if(profile.seenStages.includes(item.id)) continue;
+    if(i<start) before=true;
+    if(i>=start+size) after=true;
+  }
+  el('prevPage').classList.toggle('hasNew',before);
+  el('nextPage').classList.toggle('hasNew',after);
   el('prevPage').disabled=page===0;
   el('nextPage').disabled=page+1===pages;
   for(const id of ['prevPage','nextPage']) el(id).setAttribute('aria-label',t(id));
@@ -239,6 +280,7 @@ function menu(){
   el('controls').hidden=el('dialog').hidden=el('pause').hidden=true;
   el('shop').hidden=el('language').hidden=false;
   el('shop').textContent=t(shopOpen?'back':'shop');
+  el('shop').classList.toggle('hasNew',!shopOpen && Object.keys(fleet).some(newShip));
   el('language').textContent=profile.lang?'中文':'EN';
   el('title').textContent=t(shopOpen?'shop':'title');
   el('ships').replaceChildren();
@@ -282,6 +324,7 @@ function upgrade(){
   profile.id=preview??profile.id;
   preview=null;
   profile.ranks[profile.id]++;
+  if(newShip(profile.id)) profile.seenShips.push(profile.id);
   save();
   menu();
 }
@@ -298,7 +341,10 @@ function resetInput(){
 // 開始新一局或繼續暫停中的任務。
 function play(resume=false){
   if(!profile.ranks[profile.id] || preview || stage>=profile.open) return;
-  if(!resume) game=createGame(profile.id,profile.ranks[profile.id],stage,profile.tier);
+  if(!resume){
+    game=createGame(profile.id,profile.ranks[profile.id],stage,profile.tier);
+    markSeen(profile.seenStages,stages[stage].id);
+  }
   mode='play';
   wake();
   gunSound.prepare(game.ship.weapon);
