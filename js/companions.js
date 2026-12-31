@@ -3,6 +3,9 @@ const formation=[[-49,16],[49,16],[-72,-20],[72,-20],[-31,-49],[31,-49]];
 
 // 依星級啟動援軍，五星平時保留兩架。
 function summonBunnies(g){
+  g.squadAt=g.time;
+  g.gateX=Math.max(190,Math.min(290,g.x));
+  g.gateY=Math.max(250,g.y-205);
   g.squadUntil=g.time+rules.companions.helperTime[g.rank-1];
   g.helperFire=g.time;
   g.cues.add('fast');
@@ -40,7 +43,7 @@ function allyTarget(g,x,y){
   let target=null;
   let best=Infinity;
   for(const e of g.enemies){
-    if(e.egg || e.hp<=0 || e.y<0) continue;
+    if(!canTrack(e)) continue;
     const d=(x-e.x)**2+(y-e.y)**2;
     if(d<best){
       best=d;
@@ -50,7 +53,12 @@ function allyTarget(g,x,y){
   return target;
 }
 
-// 援軍於三星起在發射瞬間瞄準。
+// 保留存活且在畫面內的鎖定目標，火焰蛋與離場怪物不接受鎖定。
+function canTrack(e){
+  return e && !e.egg && e.hp>0 && e.y>=0 && e.y<=750 && e.x>=0 && e.x<=480;
+}
+
+// 援軍星彈獨立標記。三星起出膛就鎖定，稍微向左右展開形成弧形齊射。
 function fireAllies(g){
   if(g.time<g.helperFire) return;
   const count=helperCount(g);
@@ -59,10 +67,40 @@ function fireAllies(g){
   for(let i=0;i<count;i++){
     const x=Math.max(13,Math.min(467,g.x+formation[i][0]));
     const y=g.y+formation[i][1];
+    const cfg=rules.sugarShot;
     const target=g.rank>=3?allyTarget(g,x,y):null;
-    const a=target?Math.atan2(target.x-x,y-target.y):0;
-    g.lasers.push({x,y,dx:Math.sin(a)*530,dy:-Math.cos(a)*530,
-      damage:g.ship.damage*rules.companions.power,key:'candyStar'});
+    const side=i%2?1:-1;
+    const fan=side*cfg.fan*(1+Math.floor(i/2)*.3);
+    const angle=target?Math.atan2(target.x-x,y-target.y)+fan:0;
+    g.lasers.push({x,y,dx:Math.sin(angle)*cfg.speed,dy:-Math.cos(angle)*cfg.speed,
+      damage:g.ship.damage*rules.companions.power,key:'sugarComet',lock:target,
+      life:cfg.life,delay:g.rank>=3?0:cfg.delay,side,trailX:x,trailY:y,tipX:x,tipY:y});
+  }
+}
+
+// 每顆援軍星彈沿最短角度轉向。以兩個延遲位置描繪彎曲尾跡，不保存整段歷史。
+function steerHelpers(g,dt){
+  const cfg=rules.sugarShot;
+  for(const b of g.lasers){
+    if(b.key!=='sugarComet') continue;
+    const blend=1-Math.exp(-dt*14);
+    b.tipX+=(b.trailX-b.tipX)*blend;
+    b.tipY+=(b.trailY-b.tipY)*blend;
+    b.trailX+=(b.x-b.trailX)*blend;
+    b.trailY+=(b.y-b.trailY)*blend;
+    b.delay=Math.max(0,b.delay-dt);
+    if(b.delay>0) continue;
+    if(!canTrack(b.lock)) b.lock=allyTarget(g,b.x,b.y);
+    if(!b.lock) continue;
+    const dx=b.lock.x-b.x;
+    const dy=b.lock.y-b.y;
+    const angle=Math.atan2(b.dy,b.dx);
+    const delta=Math.atan2(b.dx*dy-b.dy*dx,b.dx*dx+b.dy*dy);
+    // 近身提高轉向率，避免快速小怪被星彈繞圈。
+    const limit=Math.max(cfg.turn,cfg.speed/Math.max(12,Math.hypot(dx,dy))*2)*dt;
+    const next=angle+Math.max(-limit,Math.min(limit,delta));
+    b.dx=Math.cos(next)*cfg.speed;
+    b.dy=Math.sin(next)*cfg.speed;
   }
 }
 

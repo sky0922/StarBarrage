@@ -18,6 +18,7 @@ const islandSpriteKeys=new Set(['feather','thorn','rock','grit']);
 
 // 發光彈芯、冰火素材與魔法陣均在啟動時快取。
 function chapterSprites(){
+  bunnySprites();
   dragonSprites();
   feastGradient=ctx.createLinearGradient(0,0,80,0);
   feastGradient.addColorStop(0,'#ff81c7');
@@ -226,12 +227,7 @@ function cuteFace(g,x,y,w){
 // 顯示角色技能的持續狀態。敵彈在這層之後繪製，保持可讀性。
 function companionEffects(g){
   ctx.save();
-  if(g.id==='bunny'){
-    for(let i=0;i<helperCount(g);i++){
-      const x=Math.max(13,Math.min(467,g.x+formation[i][0]));
-      model('bunny',x,g.y+formation[i][1],32);
-    }
-  }
+  if(g.id==='bunny') drawBunnySquad(g);
   if(g.time<g.slowUntil) drawClockSpell(g);
   if(g.gulpUntil) drawFeast(g);
   if(g.time<g.breathUntil) drawRelease(g);

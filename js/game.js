@@ -441,7 +441,10 @@ function step(g,dt,dx,dy,dragX=0,dragY=0){
     }
     if(stages[g.stage].bossGroups) steerIce(g,shotDt);
   }
-  if(g.ship.skill==='squad') fireAllies(g);
+  if(g.ship.skill==='squad'){
+    fireAllies(g);
+    steerHelpers(g,dt);
+  }
   if(g.ship.skill==='gulp'){
     if(g.gulpUntil && g.time>=g.gulpUntil) releaseFeast(g);
     if(g.rank===5) guideSouls(g);

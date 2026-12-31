@@ -320,6 +320,10 @@ function airframe(g,x,y){
 
 // 武器沿行進方向旋轉，升級時放大刃面。
 function projectile(b,level){
+  if(b.key==='sugarComet'){
+    drawSugarComet(b);
+    return;
+  }
   ctx.save();
   ctx.translate(b.x,b.y);
   ctx.rotate(Math.atan2(b.dx,-b.dy));

@@ -8,6 +8,10 @@ const rules = {
   power: {menuFps:30, idleFps:15, slowAfter:30, sleepAfter:60},
   // 時鐘展開、開始收束、飛行與淡出以秒計，半徑為戰場座標。
   clockFx:{open:.23,hold:.42,travel:.48,fade:.32,large:204,small:88},
+  // 援軍傳送門、每對兔兔的出發間隔與飛行時間，單位為秒。
+  bunnyFx:{open:.22,gate:.82,close:.32,launch:.27,stagger:.085,flight:.55},
+  // 援軍星彈速度（像素／秒）、低星起飛延遲、最大轉向角速度及壽命（秒）。
+  sugarShot:{speed:530,delay:.12,turn:10,life:2.2,fan:.46},
   companions:{
     helpers:[2,2,2,4,6],helperTime:[6,8,8,8,8],interval:.36,power:1.4,
     slow:.6,slowTime:5,freeze:[0,0,0,1,2],repair:[0,.1,.4,.4,.4],
